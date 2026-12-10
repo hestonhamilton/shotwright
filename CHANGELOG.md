@@ -1,5 +1,11 @@
 # shotwright
 
+## 0.8.1
+
+### Patch Changes
+
+- 8579654: The gallery viewer's Previous and Next buttons now move between shots while zoomed to actual pixels; the next shot opens fitted. Arrow keys still move only while fitted.
+
 ## 0.8.0
 
 ### Minor Changes
