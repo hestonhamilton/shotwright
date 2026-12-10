@@ -437,6 +437,28 @@ describe('gallery browser behavior', () => {
     )
     await context.close()
   })
+  it('moves between shots with the buttons while zoomed to actual pixels and opens the next one fitted', async () => {
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      const context = await browser.newContext({ viewport })
+      const page = await context.newPage()
+      await page.goto(largeGalleryUrl)
+      const ready = page.locator('#inspection-dialog[data-viewer-state="ready"]')
+      await page.locator('.card').first().locator('.media').click()
+      await ready.waitFor()
+      const count = await page.locator('.card:not(.hidden)').count()
+      await page.locator('[data-viewer-toggle]').click()
+      await ready.waitFor()
+      expect(await page.locator('.inspection-image.actual').count()).toBe(1)
+      await page.locator('[data-viewer-next]').click()
+      await page.locator(`[data-viewer-position]:text-is("2 of ${count}")`).waitFor()
+      await ready.waitFor()
+      expect(await page.locator('.inspection-image.actual').count()).toBe(0)
+      await context.close()
+    }
+  })
   it('keeps run facts reachable while showing screenshot media in the first mobile viewport', async () => {
     for (const viewport of [
       { width: 390, height: 844 },
