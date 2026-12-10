@@ -183,9 +183,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # The unit suite is not browser-free: test/unit/gallery-browser.test.ts
-      # launches headless Chromium.
+      # launches headless Chromium. --only-shell as in verify.yml: --with-deps asks apt for fonts ubuntu-26.04 dropped.
       - name: Install Chromium for the browser-backed unit tests
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell chromium
 
       - name: Install pinned security tools
         run: |
