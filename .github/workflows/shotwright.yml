@@ -142,7 +142,6 @@ jobs:
         env:
           MANAGER: ${{ steps.package.outputs.manager }}
           INSTALL_DEPS: ${{ inputs.install-deps }}
-          RUNNER_ENV: ${{ runner.environment }}
         run: |
           set -euo pipefail
           deps_flag=()
@@ -163,10 +162,8 @@ jobs:
           # cannot find Playwright's universe font packages. Refresh apt and retry once.
           sudo apt-get update || true
           if pw_install --with-deps; then exit 0; fi
-          # Only GitHub's hosted images are known to carry Chromium's libraries; elsewhere fail here, not at launch.
-          [ "$RUNNER_ENV" = github-hosted ] || exit 1
-          echo "::warning title=Playwright system packages::apt could not install Playwright's system packages on this runner, so Chromium was installed without them. Fonts in these screenshots may differ from other runs (for example CJK, Thai, emoji or Arial-compatible fonts)."
-          pw_install
+          echo "::error title=Runner could not reach the Ubuntu archive::apt could not install Playwright's system packages (fonts) on this runner, even after apt-get update and a retry. This is a runner problem, not a project one: rerun the job. Screenshots are not taken without these fonts."
+          exit 1
       - name: Run shotwright
         id: shot
         env:

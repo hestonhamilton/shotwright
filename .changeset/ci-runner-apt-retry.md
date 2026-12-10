@@ -2,4 +2,4 @@
 "shotwright": patch
 ---
 
-Make the reusable workflow's Chromium install survive GitHub's `ubuntu-26.04` runners, which sometimes reach no Ubuntu package archive. When `playwright install --with-deps` fails, the workflow refreshes apt and retries once. If that fails too on a GitHub-hosted runner, it installs Chromium without the system packages and logs a warning, so the job no longer fails on the font packages.
+Make the reusable workflow's Chromium install handle GitHub's `ubuntu-26.04` runners, which sometimes reach no Ubuntu package archive. When `playwright install --with-deps` fails, the workflow refreshes apt and retries once. If the retry also fails, the job stops with an error saying the runner could not reach the Ubuntu archive and should be rerun, instead of apt's bare "Unable to locate package" output.
