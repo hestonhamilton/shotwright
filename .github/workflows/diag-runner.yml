@@ -1,0 +1,40 @@
+name: diag-runner (temporary, shotwright-746.74)
+on:
+  push:
+    branches: [task/ci-runner-2604]
+    paths: [.github/workflows/diag-runner.yml, .github/workflows/shotwright.yml]
+permissions:
+  contents: read
+jobs:
+  diag:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        archive: [present, removed]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Simulate a runner with no Ubuntu archive
+        if: matrix.archive == 'removed'
+        run: |
+          sudo mv /etc/apt/sources.list.d/ubuntu.sources /root/
+          sudo rm -rf /var/lib/apt/lists/*
+      - name: Run the reusable workflow's install step verbatim
+        env:
+          MANAGER: pnpm
+          INSTALL_DEPS: 'true'
+          RUNNER_ENV: ${{ runner.environment }}
+        run: |
+          node -e "const y=require('yaml');const w=y.parse(require('fs').readFileSync('.github/workflows/shotwright.yml','utf8'));process.stdout.write(w.jobs.shots.steps.find(s=>s.name==='Install default Playwright Chromium').run)" > "$RUNNER_TEMP/step.sh"
+          bash -e "$RUNNER_TEMP/step.sh"
+      - name: Launch Chromium and render text
+        run: node -e "require('@playwright/test').chromium.launch().then(async b=>{const p=await b.newPage();await p.setContent('<p>hi 日本語</p>');console.log('launch ok',await p.textContent('p'));await b.close()})"
