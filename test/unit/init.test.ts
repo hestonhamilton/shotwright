@@ -1123,7 +1123,7 @@ describe('consumer workflow contract', () => {
       /if pw_install "\$\{deps_flag\[@\]\}"; then exit 0; fi\n\s*\[ "\$INSTALL_DEPS" = true \] \|\| exit 1\n/,
     )
     expect(step).toMatch(
-      /sudo apt-get update \|\| true\n\s*if pw_install --with-deps; then exit 0; fi\n\s*echo "::warning /,
+      /sudo apt-get update \|\| true\n\s*if pw_install --with-deps; then exit 0; fi\n\s*#[^\n]*\n\s*\[ "\$RUNNER_ENV" = github-hosted \] \|\| exit 1\n\s*echo "::warning /,
     )
     expect(step).toMatch(/::warning[^\n]*\n\s*pw_install\n\s*$/)
   })
