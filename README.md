@@ -358,6 +358,10 @@ for two days and every manual dispatch run for seven days. Override `upload` or
 calls `sudo`/`apt`. On a self-hosted runner that refuses sudo (for example one
 started with no-new-privileges), set `install-deps: false`: only the browser is
 downloaded, so the runner image must already carry Chromium's system libraries.
+If apt fails, the workflow refreshes the package lists and retries once. If the
+retry also fails, the job stops with an error saying the runner could not reach the
+Ubuntu archive. GitHub's `ubuntu-26.04` runners sometimes cannot reach it, so
+rerun the job. Screenshots are never taken on a runner missing Playwright's fonts.
 The workflow uploads review artifacts; it does not compare pixels as a merge
 gate. Screenshots, videos, failure context, data and traces can expose
 authenticated content. Playwright traces may include credentials, cookies and

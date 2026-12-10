@@ -149,11 +149,21 @@ jobs:
           DEFAULT_BROWSER_CACHE="$HOME/.cache/ms-playwright"
           rm -rf "$DEFAULT_BROWSER_CACHE"
           mkdir -p "$DEFAULT_BROWSER_CACHE"
-          case "$MANAGER" in
-            npm) npm exec -- playwright install "${deps_flag[@]}" chromium ;;
-            pnpm) pnpm exec playwright install "${deps_flag[@]}" chromium ;;
-            yarn) yarn playwright install "${deps_flag[@]}" chromium ;;
-          esac
+          pw_install() {
+            case "$MANAGER" in
+              npm) npm exec -- playwright install "$@" chromium ;;
+              pnpm) pnpm exec playwright install "$@" chromium ;;
+              yarn) yarn playwright install "$@" chromium ;;
+            esac
+          }
+          if pw_install "${deps_flag[@]}"; then exit 0; fi
+          [ "$INSTALL_DEPS" = true ] || exit 1
+          # Some ubuntu-26.04 runners intermittently reach no Ubuntu archive, so apt
+          # cannot find Playwright's universe font packages. Refresh apt and retry once.
+          sudo apt-get update || true
+          if pw_install --with-deps; then exit 0; fi
+          echo "::error title=Runner could not reach the Ubuntu archive::apt could not install Playwright's system packages (fonts) on this runner, even after apt-get update and a retry. This is a runner problem, not a project one: rerun the job. Screenshots are not taken without these fonts."
+          exit 1
       - name: Run shotwright
         id: shot
         env:
