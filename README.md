@@ -358,6 +358,11 @@ for two days and every manual dispatch run for seven days. Override `upload` or
 calls `sudo`/`apt`. On a self-hosted runner that refuses sudo (for example one
 started with no-new-privileges), set `install-deps: false`: only the browser is
 downloaded, so the runner image must already carry Chromium's system libraries.
+If apt fails, the workflow refreshes the package lists and retries once. If the
+retry fails too, it installs Chromium without the system packages and logs a
+warning. GitHub's `ubuntu-26.04` runners sometimes reach no Ubuntu archive, and the
+runner's own libraries are enough to launch Chromium. Screenshots from that run
+may draw CJK or Thai text with a different font.
 The workflow uploads review artifacts; it does not compare pixels as a merge
 gate. Screenshots, videos, failure context, data and traces can expose
 authenticated content. Playwright traces may include credentials, cookies and
