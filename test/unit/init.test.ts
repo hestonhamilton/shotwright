@@ -1114,6 +1114,19 @@ describe('consumer workflow contract', () => {
     expect(workflow).toContain('deps_flag=(--with-deps)')
     expect(workflow).not.toMatch(/install --with-deps chromium/)
   })
+  it('retries a failed deps install after apt-get update, then fails with a rerun error', () => {
+    const step = workflow.slice(
+      workflow.indexOf('pw_install() {'),
+      workflow.indexOf('- name: Run shotwright'),
+    )
+    expect(step).toMatch(
+      /if pw_install "\$\{deps_flag\[@\]\}"; then exit 0; fi\n\s*\[ "\$INSTALL_DEPS" = true \] \|\| exit 1\n/,
+    )
+    expect(step).toMatch(
+      /sudo apt-get update \|\| true\n\s*if pw_install --with-deps; then exit 0; fi\n\s*echo "::error [^\n]*rerun the job[^\n]*"\n\s*exit 1\n\s*$/,
+    )
+    expect(step).not.toContain('::warning')
+  })
   it('decodes runs-on labels and sets package working-directory', () => {
     expect(workflow).toContain('runs-on: ${{ fromJSON(inputs.runs-on) }}')
     expect(workflow).toContain('working-directory: ${{ inputs.working-directory }}')
