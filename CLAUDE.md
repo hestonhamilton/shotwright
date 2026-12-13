@@ -36,19 +36,13 @@ files, commit messages, PR text or Release notes. Refer to a private repo as
 
 ## Project config
 
-The human half of the project config. The executable half is
-`.claude/scaffold.conf`, which the hooks source at runtime — **edit one, mirror
-the other by hand.**
-
 | Key | Value |
 |---|---|
 | Branch prefix | `feat/` — branches are `feat/<bead-id>-<kebab-slug>` |
 | bd umbrella | `shotwright` |
 | Base branch | `main` |
-| Lint (on edit) | `eslint --fix` (extensions: `ts tsx js mjs cjs`); formatter is Prettier (`pnpm run format`, checked by `pnpm run lint`) |
+| Format | Prettier (`pnpm run format`, checked by `pnpm run lint`) |
 | Verification | `pnpm run typecheck && pnpm run lint && pnpm run test` (as tooling lands; see design doc) |
-| Enforcement | `strict` (off-convention branches and AI-attributed commits are blocked) |
-| Prose-question guard | `on` — block a turn ending in an open prose question (`warn` advises; `off` disables) |
 | Beads | `on` — shared Dolt sql-server, prefix `shotwright` |
 | Knowledge | `HANDOFF.md` only (session-ephemeral, gitignored, ≤100 lines) |
 
@@ -69,7 +63,6 @@ auto-discovers the workspace from any worktree — run `bd <subcommand>` with no
 - **Never run `bd dolt push`.** It would recreate `refs/dolt/data` on the public remote.
 - **Never run raw `dolt` CLI commands** while the server is running — use `bd dolt …`.
 - Worktrees: `bd worktree create worktrees/<bead-id> --branch feat/<bead-id>-<slug>`
-  (the `--branch` flag is required under strict enforcement).
 - **`.beads/interactions.jsonl` is untracked here, diverging from bd's default**
   (owner decision 2026-08-01). bd tracks it by design — it is absent from
   `.beads/.gitignore`, which is what makes it tracked — but every bd command
@@ -82,14 +75,14 @@ auto-discovers the workspace from any worktree — run `bd <subcommand>` with no
 ## Rules
 
 - **No AI attribution on commits or PRs** (no `Co-Authored-By`, no "Generated
-  with Claude Code"). A hook blocks it; do not work around it.
+  with Claude Code"). The commit hook blocks it; do not work around it.
 - Confirm before `git push`, PR merge, `bd close`, or any destructive git op.
-- Open questions and authorization asks go through AskUserQuestion, never prose; the Stop hook blocks a turn that ends in a prose question.
+- Open questions and authorization asks go through AskUserQuestion, never prose.
 - **CI runs on GitHub Actions only.** The self-hosted forge lane (ADR 0008) was
   retired on 2026-11-12. What a lane runs is defined once in `scripts/ci/*.sh`;
   a workflow wrapper only does setup, so a step belongs in the script, not the
   wrapper.
-- Work under the **R/P/I/V** phase contract (`/rpiv`); `/flow` drives the loop.
+- Work under the **R/P/I/V** phase contract.
 - **R/P docs are inputs, not gospel.** Implementation findings that contradict
   them are normal — settle them by experiment when empirically decidable,
   otherwise raise to the operator *at the point of deviation*. A second defect
@@ -97,8 +90,7 @@ auto-discovers the workspace from any worktree — run `bd <subcommand>` with no
 - **Docs are markdown by default** (`docs/<id>-research.md`, `-plan.md`, ADRs from
   `docs/adr/0000-template.md`). Self-contained HTML is reserved for docs that
   genuinely need interactiveness or visual structure (e.g. uiux mockups).
-- **ADRs at decision-time** for foundational/binding choices (`docs/adr/`);
-  the `/bead-finish` epic-close gate is the backstop.
+- **ADRs at decision-time** for foundational/binding choices (`docs/adr/`).
 - `HANDOFF.md` is session-ephemeral: gitignored, ≤100 lines, only the "you are
   here" position and immediate runway. Durable facts go to `docs/` or beads.
 - Secrets and `.env` stay out of git; `local/` is the gitignored scratch home.
@@ -109,10 +101,9 @@ auto-discovers the workspace from any worktree — run `bd <subcommand>` with no
 
 Workflow skills live in `.agents/skills/` (surfaced via the `.claude/skills`
 symlink), invoked as `/<name>`; their descriptions are listed automatically.
-`/flow` drives the whole bead loop; `/delegated-orchestrator` is the session
-profile that runs it with Codex (then Claude subagents) doing every slice and
-Claude reviewing — start an autonomous session with it. Hooks are wired in `.claude/settings.json`
-under `ENFORCEMENT=strict`.
+`/delegated-orchestrator` is the session profile in which Codex (then Claude
+subagents) does every slice and Claude reviews — start an autonomous session
+with it.
 
 
 ## Beads conventions
