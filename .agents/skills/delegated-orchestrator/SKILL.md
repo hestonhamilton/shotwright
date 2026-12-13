@@ -6,8 +6,8 @@ description: Run a session as a pure orchestrator — push every research/implem
 # delegated-orchestrator
 
 A session profile, not a one-shot. Once invoked it holds for the rest of the
-session: the board decides *what* moves, this decides *who does it*. Read `## Project config` and `## Rules`
-in CLAUDE.md first.
+session: the board decides *what* moves, this decides *who does it*. Read
+`## Project config` and `## Rules` in CLAUDE.md first.
 
 ## The one rule
 
