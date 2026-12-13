@@ -141,7 +141,7 @@ Run without check-ins. Claim beads, dispatch, review, run the verification
 command yourself (`pnpm run typecheck && pnpm run lint && pnpm run test`),
 commit, take the next slice.
 
-CLAUDE.md's gates still bind: confirm before `git push`, PR merge, `bd close`,
+The gates still bind: confirm before `git push`, PR merge, `bd close`,
 or any destructive git op — batch those asks so one answer covers a wave, and
 **raise them with `AskUserQuestion`, never in prose**: a question in a recap
 scrolls out of the transcript and is effectively never asked (owner rule,
