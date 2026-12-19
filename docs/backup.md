@@ -1,5 +1,10 @@
 # Beads backup — how it works and how to check it
 
+> **Since 2026-12-18 the board is on a private Dolt server that makes its own nightly
+> backup and off-machine copy.** The scripts and the timer described below are no longer
+> scheduled, and what they last sent is a copy from before that date. Still true: never
+> push this board to this public repo.
+
 The board lives in a Dolt database on a shared `dolt sql-server`. This is how a
 copy of it gets off that machine, and how you find out when that has stopped
 happening.
