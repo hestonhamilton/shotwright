@@ -80,3 +80,6 @@ bd.db
 # reports missing. doctor --fix is not run in this repo.
 *.gate.lock*
 dolt-server-config.yaml
+
+# Names the private board server; never commit it here.
+config.local.yaml
