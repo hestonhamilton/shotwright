@@ -21,3 +21,6 @@ overrides:
   # GHSA-g3hv-75wg-m249 / CVE-2026-118764 — via eslint > @eslint/config-array and
   # typescript-eslint > typescript-estree (dev-only). Fixed in 11.0.1.
   'minimatch@<11.0.1': '>=11.0.1'
+  # GHSA-rfgr-cjwv-66j6 / CVE-2026-137201 — ReDoS in range parsing, via @changesets and
+  # @arethetypeswrong (dev-only). Fixed in 7.8.6 (shotwright-mar).
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
