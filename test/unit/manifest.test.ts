@@ -196,11 +196,13 @@ describe('assembleManifest', () => {
   })
 
   it('video/trace keys are always present: null without artifacts, paths with', () => {
-    const artifacts = new Map([['t1', { video: 'video/t1.webm', trace: null }]])
+    const artifacts = new Map([
+      ['t1', { videos: new Map([['/src/a', 'video/t1.webm']]), trace: null }],
+    ])
     const shots = assembleManifest(
       input(
         [
-          sidecar({ name: 'with', testId: 't1' }),
+          sidecar({ name: 'with', testId: 't1', videoSource: '/src/a' }),
           sidecar({ name: 'without-media', spec: 'b.shots.ts', testId: 'other-test' }),
         ],
         artifacts,
@@ -214,17 +216,61 @@ describe('assembleManifest', () => {
     expect(withoutMedia.trace).toBeNull()
   })
 
-  it('shots from the same test share its video path', () => {
-    const artifacts = new Map([['t1', { video: 'video/t1.webm', trace: null }]])
+  it('shots of the same page share its video path', () => {
+    const artifacts = new Map([
+      ['t1', { videos: new Map([['/src/a', 'video/t1.webm']]), trace: null }],
+    ])
     const shots = assembleManifest(
       input(
         [
-          sidecar({ name: 'first', testId: 't1', capturedAt: '2026-07-29T00:00:01.000Z' }),
-          sidecar({ name: 'second', testId: 't1', capturedAt: '2026-07-29T00:00:02.000Z' }),
+          sidecar({
+            name: 'first',
+            testId: 't1',
+            videoSource: '/src/a',
+            capturedAt: '2026-07-29T00:00:01.000Z',
+          }),
+          sidecar({
+            name: 'second',
+            testId: 't1',
+            videoSource: '/src/a',
+            capturedAt: '2026-07-29T00:00:02.000Z',
+          }),
         ],
         artifacts,
       ),
     ).shots
     expect(shots.map((s) => s.video)).toEqual(['video/t1.webm', 'video/t1.webm'])
+  })
+
+  it('links each shot by its own video source and never publishes the source', () => {
+    const videos = new Map([
+      ['/src/a', 'video/t1.webm'],
+      ['/src/b', 'video/t1-2.webm'],
+    ])
+    const manifest = assembleManifest(
+      input(
+        [
+          sidecar({ name: 'a', videoSource: '/src/a' }),
+          sidecar({ name: 'b', videoSource: '/src/b' }),
+          sidecar({ name: 'c', videoSource: '/src/unmatched' }),
+          sidecar({ name: 'd' }),
+        ],
+        new Map([['t1', { videos, trace: 'trace/t1.zip' }]]),
+      ),
+    )
+    expect(manifest.shots.map((s) => s.video)).toEqual([
+      'video/t1.webm',
+      'video/t1-2.webm',
+      null,
+      null,
+    ])
+    expect(manifest.shots.every((s) => s.trace === 'trace/t1.zip')).toBe(true)
+    expect(JSON.stringify(manifest)).not.toMatch(/videoSource|\/src\//)
+  })
+
+  it.each(['', 42])('rejects invalid videoSource %j', (videoSource) => {
+    expect(() =>
+      assembleManifest(input([sidecar({ videoSource: videoSource as string })])),
+    ).toThrow(/invalid videoSource/)
   })
 })
