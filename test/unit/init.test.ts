@@ -1287,6 +1287,8 @@ describe('consumer workflow contract', () => {
       'utf8',
     )
     expect(demo).toContain('upload: always')
+    expect(demo).toContain('retention-days: 2')
+    expect(demo).not.toMatch(/^ {2}push:/m)
   })
   it('defaults traces off and passes the opt-in to the run flag', () => {
     expect(workflow).toMatch(/ {6}traces:\n(?:.|\n)*? {8}default: false/)
