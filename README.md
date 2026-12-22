@@ -50,7 +50,9 @@ then `yarn shotwright init`. Run `init` from the package directory, including
 when it is nested in a larger Git repository. It detects the package manager
 from the package declaration or lockfile; use `--package-manager npm|pnpm|yarn`
 when detection is ambiguous. It places config, specs and scripts in the package,
-and the workflow and skill at the containing Git root. Review the generated
+and the workflow and skill at the containing Git root. The skill ends with a
+`shotwright-template` marker line: keep it when you merge a `SKILL.md.new`, so
+`init` stops proposing a template you already have. Review the generated
 workflow's release tag before running it. See the [0.2.0 migration guide](docs/shotwright-746.28-migration.md).
 
 `init` scaffolds, and tells you exactly what it will touch first if you pass
