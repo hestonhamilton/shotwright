@@ -207,6 +207,12 @@ export async function shot(page: Page, name: string, opts: ShotOptions = {}): Pr
       page.context().browser(),
       info.project.use.launchOptions?.channel ?? info.project.use.channel,
     )
+    let videoSource: string | undefined
+    try {
+      videoSource = await capturePage.video()?.path()
+    } catch {
+      // A remotely connected browser has no local recording path.
+    }
     writeSidecar(runDir, {
       kind: 'shot',
       name,
@@ -222,6 +228,7 @@ export async function shot(page: Page, name: string, opts: ShotOptions = {}): Pr
       ...(opts.note !== undefined && { note: opts.note }),
       retry: info.retry,
       browser,
+      ...(videoSource && { videoSource }),
     })
     completed = true
   } finally {
