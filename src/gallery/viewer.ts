@@ -286,7 +286,7 @@ export const VIEWER_SCRIPT = `
     void ready(token);
   };
   const navigate = (offset) => {
-    if (viewerMode !== 'single' || !dialog.open || !currentCard || actual) return;
+    if (viewerMode !== 'single' || !dialog.open || !currentCard) return;
     const cards = eligibleCards();
     const index = cards.indexOf(currentCard);
     const target = index < 0 ? null : cards[index + offset];

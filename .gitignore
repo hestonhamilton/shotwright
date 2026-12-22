@@ -18,6 +18,7 @@ HANDOFF.md
 .env
 .env.*
 local/
+CLAUDE.local.md
 
 # Editor noise
 *.swp

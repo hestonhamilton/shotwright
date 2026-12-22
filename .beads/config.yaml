@@ -65,20 +65,11 @@
 # - linear.api_key  → use LINEAR_API_KEY env var instead
 # - github.token    → use GITHUB_TOKEN env var instead
 
-# ---------------------------------------------------------------------------
-# The Dolt ref is NOT on GitHub any more: refs/dolt/data was deleted on
-# purpose (shotwright-2sr.4). The off-machine copy of the board is
-# scripts/backup-push.sh (see docs/backup.md). Do NOT run `bd dolt push`: it
-# would recreate the ref on the public remote. The sync.remote value below is
-# inert and kept only so bd does not break.
-sync.remote: "git+ssh://git@ssh.github.com:443/hestonhamilton/shotwright.git"
+# sync.remote stays unset: this repo is public, and a board pushed here would be public too.
+# The board is on a private Dolt server. Its address goes in the gitignored
+# .beads/config.local.yaml (dolt.host, dolt.port): this repo is public.
 
 # JSONL export stays OFF. The Dolt DB is the source
 # of truth; `bd export` on demand if a human-readable snapshot is wanted.
 export.auto: false
 export.git-add: false
-
-# Shared dolt sql-server at ~/.beads/shared-server (127.0.0.1:3308). One server,
-# one database per project prefix.
-dolt:
-    shared-server: true

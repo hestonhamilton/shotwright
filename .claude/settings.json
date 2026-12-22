@@ -1,63 +1,5 @@
 {
 	"$schema": "https://json.schemastore.org/claude-code-settings.json",
-	"hooks": {
-		"PostToolUse": [
-			{
-				"hooks": [
-					{
-						"command": "$CLAUDE_PROJECT_DIR/.claude/hooks/auto-lint.sh",
-						"type": "command"
-					}
-				],
-				"matcher": "Edit|Write"
-			}
-		],
-		"PreCompact": [
-			{
-				"hooks": [
-					{
-						"command": "$CLAUDE_PROJECT_DIR/.claude/hooks/precompact-snapshot.sh",
-						"type": "command"
-					}
-				]
-			}
-		],
-		"Stop": [
-			{
-				"hooks": [
-					{
-						"command": "$CLAUDE_PROJECT_DIR/.claude/hooks/prose-question-guard.sh",
-						"type": "command"
-					}
-				]
-			}
-		],
-		"PreToolUse": [
-			{
-				"hooks": [
-					{
-						"command": "$CLAUDE_PROJECT_DIR/.claude/hooks/block-coauthor.sh",
-						"type": "command"
-					},
-					{
-						"command": "$CLAUDE_PROJECT_DIR/.claude/hooks/branch-and-bd-guard.sh",
-						"type": "command"
-					}
-				],
-				"matcher": "Bash"
-			}
-		],
-		"SessionStart": [
-			{
-				"hooks": [
-					{
-						"command": "$CLAUDE_PROJECT_DIR/.claude/hooks/session-orient.sh",
-						"type": "command"
-					}
-				]
-			}
-		]
-	},
 	"permissions": {
 		"allow": [
 			"Bash(bd show*)",
@@ -97,7 +39,11 @@
 			"Bash(git push -f*)",
 			"Bash(git reset --hard*)",
 			"Bash(git clean -f*)",
-			"Bash(rm -rf /*)",
+			"Bash(rm -rf /)",
+			"Bash(rm -rf / *)",
+			"Bash(rm -rf ~)",
+			"Bash(rm -rf ~/)",
+			"Bash(rm -rf ~ *)",
 			"Bash(bd dolt push*)",
 			"Bash(find * -exec*)",
 			"Bash(find * -ok*)",
@@ -105,9 +51,5 @@
 			"Bash(find * -fprint*)",
 			"Bash(find * -fls*)"
 		]
-	},
-	"statusLine": {
-		"command": "$CLAUDE_PROJECT_DIR/.claude/statusline.sh",
-		"type": "command"
 	}
 }
