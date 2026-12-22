@@ -64,6 +64,8 @@ With npm, use `npm run shots:install` and so on. With yarn, use
 - **Running `init` again is safe.** It skips files and scripts that already
   exist. If one of your scripts has a conflicting name, `init` keeps yours and
   [tells you what to fix](https://github.com/hestonhamilton/shotwright/blob/main/docs/reference.md#script-conflicts).
+- **Yarn 4:** Playwright does not run under its default Plug'n'Play install. Put
+  `nodeLinker: node-modules` in `.yarnrc.yml` first.
 - **New releases on pnpm 11:** pnpm may install an older version when the newest
   is under a day old. Ask for the exact version to get it. If your project sets
   its own `minimumReleaseAge`, also list `shotwright` under
