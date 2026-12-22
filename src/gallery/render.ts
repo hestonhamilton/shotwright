@@ -474,7 +474,7 @@ export function renderGallery(model: GalleryModel, runDir?: string): string {
         <div><dt>Browsers</dt><dd>${escapeHtml(browsers)}</dd></div>
         <div><dt>Only filter</dt><dd>${escapeHtml(only)}</dd></div>
         <div><dt>Shotwright video flag</dt><dd>${manifest.flags.video ? 'On' : 'Off'}</dd></div>
-        <div><dt>Shotwright trace flag</dt><dd>${manifest.flags.trace ? 'On' : 'Off'}</dd></div>
+        <div><dt>Traces recorded</dt><dd>${manifest.flags.trace ? 'Yes' : 'No'}</dd></div>
         <div><dt>Manifest</dt><dd>v${manifest.manifestVersion} · ${number(model.manifestByteLength)} bytes</dd></div>
         </dl>
       </details>
