@@ -57,6 +57,7 @@ export default class ShotwrightReporter implements Reporter {
     const failures: FailureEntry[] = []
     const artifacts: TestArtifacts = new Map()
     const prefixes = new Map<string, string>()
+    let notedTemporary = false
     try {
       for (const [id, { test, result: attempt }] of this.finals) {
         let fileSuite = test.parent
@@ -120,8 +121,14 @@ export default class ShotwrightReporter implements Reporter {
                 contentType: attachment.contentType,
                 file,
               })
-            if (attachment.name === 'error-context')
+            if (attachment.name === 'error-context') {
+              if (!notedTemporary)
+                console.error(
+                  `shotwright: the .pw/ paths above are temporary and deleted at exit; failure files are kept in ${path.join(runDir, 'failures')}`,
+                )
+              notedTemporary = true
               console.error(`shotwright: copied error-context: ${path.join(runDir, file)}`)
+            }
           } catch (error) {
             evidenceErrors.push(
               `${file}: ${error instanceof Error ? error.message : String(error)}`,
@@ -155,7 +162,7 @@ export default class ShotwrightReporter implements Reporter {
       flags: {
         only: parseOnly(process.env.SHOTWRIGHT_ONLY),
         video: process.env.SHOTWRIGHT_VIDEO === '1',
-        trace: process.env.SHOTWRIGHT_TRACE === '1',
+        trace: [...artifacts.values()].some((media) => media.trace !== null),
       },
       status: result.status,
       publication: { evidence, gallery: { ok: true } },

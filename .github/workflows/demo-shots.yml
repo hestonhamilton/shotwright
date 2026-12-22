@@ -1,7 +1,14 @@
 name: Demo shots
 
+# Runs where someone reviews the capture: on a PR, or by hand. This check is not
+# a required one, so skipping it for docs-only PRs blocks nothing; drop
+# paths-ignore before ever requiring it.
 on:
-  push:
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,4 +19,5 @@ jobs:
     with:
       mode: self
       upload: always
+      retention-days: 2
       config-path: demo/shots.config.ts

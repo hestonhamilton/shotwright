@@ -126,6 +126,7 @@ describe('real Playwright contract consumer', () => {
     const { dir, manifest } = newest()
     expect(manifest.manifestVersion).toBe(2)
     expect(manifest.status).toBe('passed')
+    expect(result.stdout + result.stderr).not.toContain('paths above are temporary')
     expect(
       manifest.shots
         .filter((s) => s.name === 'shared')
@@ -140,6 +141,24 @@ describe('real Playwright contract consumer', () => {
     expect(fs.readlinkSync(path.join(out, 'latest'))).toBe(path.basename(dir))
     expect(fs.existsSync(path.join(dir, '.pw'))).toBe(false)
     expect(fs.existsSync(path.join(dir, '.sidecar'))).toBe(false)
+  })
+  it.each([
+    { args: ['--trace'], recorded: true },
+    { args: ['--trace', 'on'], recorded: true },
+    { args: ['--trace', '--trace', 'off'], recorded: false },
+  ])('reports the recorded trace for $args', ({ args, recorded }) => {
+    const result = run([...args, '--grep', 'same name'])
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+    const { dir, manifest } = newest()
+    expect(manifest.flags.trace).toBe(recorded)
+    expect(manifest.shots).toHaveLength(2)
+    for (const shot of manifest.shots) {
+      if (recorded) expect(fs.existsSync(path.join(dir, shot.trace!))).toBe(true)
+      else expect(shot.trace).toBeNull()
+    }
+    const html = fs.readFileSync(path.join(dir, 'gallery.html'), 'utf8')
+    expect(html).toContain(`<dt>Traces recorded</dt><dd>${recorded ? 'Yes' : 'No'}</dd>`)
+    expect(html.includes('Download trace')).toBe(recorded)
   })
   it('rejects same-spec duplicate even when separate tests captured it', () => {
     const previous = fs.readlinkSync(path.join(out, 'latest'))
@@ -216,7 +235,12 @@ describe('real Playwright contract consumer', () => {
           fs.existsSync(path.join(dir, f.file)),
       ),
     ).toBe(true)
-    expect(result.stderr + result.stdout).toContain('shotwright: copied error-context:')
+    const note = `shotwright: the .pw/ paths above are temporary and deleted at exit; failure files are kept in ${path.join(dir, 'failures')}`
+    expect((result.stdout + result.stderr).split('paths above are temporary')).toHaveLength(2)
+    expect(result.stderr).toContain(note)
+    const copied = /^shotwright: copied error-context: (.+)$/m.exec(result.stderr)!
+    expect(result.stderr.indexOf(note)).toBeLessThan(copied.index)
+    expect(fs.existsSync(copied[1]!)).toBe(true)
     expect(fs.existsSync(path.join(dir, '.pw'))).toBe(false)
     expect(fs.existsSync(path.join(dir, '.sidecar'))).toBe(false)
     expect(fs.readlinkSync(path.join(out, 'latest'))).toBe(prior)
