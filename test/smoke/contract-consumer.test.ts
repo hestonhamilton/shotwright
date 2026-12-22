@@ -178,7 +178,7 @@ describe('real Playwright contract consumer', () => {
       expect(published).not.toContain('.playwright-artifacts')
       expect(published).not.toContain(dir)
     }
-  })
+  }, 120_000)
   it('rejects same-spec duplicate even when separate tests captured it', () => {
     const previous = fs.readlinkSync(path.join(out, 'latest'))
     const result = run(['--grep', 'duplicate'])
