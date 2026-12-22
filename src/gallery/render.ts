@@ -126,7 +126,7 @@ function renderCard(
       ? `<div class="media broken"><div><strong>Screenshot unavailable</strong><p>${escapeHtml(entry.file)}</p><p>${escapeHtml(shot.imageError ?? 'Referenced PNG is unavailable')}</p></div></div>`
       : `<button class="media viewer-open" type="button" disabled data-viewer-open="download-${index}" aria-label="View full screenshot: ${escapeHtml(entry.name)}">
             <div class="placeholder" style="aspect-ratio:${image.width}/${image.height}">
-              <div class="placeholder-copy">Original available to download · ${number(image.width)}×${number(image.height)} intrinsic pixels</div>
+              <div class="placeholder-copy">Original available to download · ${number(image.width)}×${number(image.height)} pixels</div>
             </div>
           </button>`
   const actions =
@@ -253,7 +253,7 @@ function renderSpec(
   return `<section class="spec" data-spec="${escapeHtml(spec.name)}" aria-labelledby="spec-${specIndex}">
       <header class="spec-head">
         <div><h2 id="spec-${specIndex}">${escapeHtml(spec.name)}</h2><p>${count(spec.shots.length, 'capture')} · manifest order</p></div>
-        <a class="action" href="#artifacts-${specIndex}">Videos and traces</a>
+        ${spec.shots.some((shot) => shot.video || shot.trace) ? `<a class="action" href="#artifacts-${specIndex}">Videos and traces</a>` : ''}
       </header>
       <div class="cards">${cards}</div>
       <aside class="artifacts" id="artifacts-${specIndex}" aria-label="Videos and traces for ${escapeHtml(spec.name)}">
@@ -445,11 +445,14 @@ export function renderGallery(model: GalleryModel, runDir?: string): string {
     : 'unavailable'
   const browsers = manifest.browsers?.length
     ? manifest.browsers
-        .map(
-          (browser) =>
-            `${browser.project}: ${browser.name ?? 'unavailable'} ${browser.version ?? 'unavailable'}${browser.channel ? ` · configured channel ${browser.channel}` : ''} · executable ${browser.executable ? `${browser.executable.kind} ${browser.executable.path} · SHA-256 prefix ${browser.executable.sha256.slice(0, 12)}…` : 'unavailable'}`,
-        )
-        .join('; ')
+        .map((browser) => {
+          const line = `${browser.project}: ${browser.name ?? 'unavailable'} ${browser.version ?? 'unavailable'}${browser.channel ? ` · configured channel ${browser.channel}` : ''}`
+          const executable = browser.executable
+          return executable
+            ? `<div>${escapeHtml(line)}<details><summary>Executable</summary>${escapeHtml(`${executable.kind} ${executable.path} · SHA-256 prefix ${executable.sha256.slice(0, 12)}…`)}</details></div>`
+            : `<div>${escapeHtml(`${line} · executable unavailable`)}</div>`
+        })
+        .join('')
     : 'unavailable'
 
   return `<!doctype html>
@@ -488,7 +491,7 @@ export function renderGallery(model: GalleryModel, runDir?: string): string {
         <div><dt>Elapsed</dt><dd>${elapsed(manifest.startedAt, manifest.finishedAt)}</dd></div>
         <div><dt>Versions</dt><dd>shotwright ${escapeHtml(manifest.shotwrightVersion)} · Playwright ${escapeHtml(manifest.playwrightVersion)}</dd></div>
         <div><dt>Environment</dt><dd>${escapeHtml(environment)}</dd></div>
-        <div><dt>Browsers</dt><dd>${escapeHtml(browsers)}</dd></div>
+        <div><dt>Browsers</dt><dd>${browsers}</dd></div>
         <div><dt>Only filter</dt><dd>${escapeHtml(only)}</dd></div>
         <div><dt>Shotwright video flag</dt><dd>${manifest.flags.video ? 'On' : 'Off'}</dd></div>
         <div><dt>Traces recorded</dt><dd>${manifest.flags.trace ? 'Yes' : 'No'}</dd></div>

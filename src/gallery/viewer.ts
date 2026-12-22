@@ -15,6 +15,8 @@ export const VIEWER_CSS = `
 .dialog-head h2 { flex: 1 1 180px; margin: 0; overflow-wrap: anywhere; font-size: 18px; }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .viewer-help { margin: 0; padding: 4px 14px; color: var(--muted); font-size: 12px; }
+.viewer-help.fitted .viewer-navigation-help { display: none; }
+.viewer-dialog [data-viewer-toggle]:disabled { cursor: default; opacity: .65; }
 @media (pointer: coarse) { .viewer-navigation-help { display: none; } }
 .inspection-surface { display: flex; flex: 1 1 auto; min-height: 0; width: 100%; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; background: var(--panel-2); }
 .inspection-image { display: block; flex: none; max-width: none; max-height: none; margin: auto; outline: 1px solid var(--line); cursor: default; }
@@ -39,7 +41,7 @@ export const VIEWER_CSS = `
 
 export const VIEWER_DIALOG = `<dialog class="viewer-dialog" id="inspection-dialog" aria-labelledby="inspection-title">
   <div class="dialog-head"><h2 id="inspection-title">Screenshot viewer</h2><div class="dialog-actions"><button class="action" type="button" data-viewer-prev hidden disabled>Previous</button><span data-viewer-position role="status" aria-live="polite" hidden></span><button class="action" type="button" data-viewer-next hidden disabled>Next</button><button class="action" type="button" data-viewer-toggle>Actual pixels</button><form method="dialog"><button class="action" type="submit" data-close>Close</button></form></div></div>
-  <p class="viewer-help">Actual pixels shows one image pixel per viewing device pixel. Click the image to zoom at that point. <span class="viewer-navigation-help" hidden></span></p>
+  <p class="viewer-help"><span data-viewer-zoom-help>Actual pixels shows one image pixel per viewing device pixel. Click the image to zoom at that point.</span> <span class="viewer-navigation-help" hidden></span></p>
   <div class="pair-controls" hidden><button class="action" type="button" data-pair-mode="side" aria-pressed="true" disabled>Side by side</button><button class="action" type="button" data-pair-mode="swipe" aria-pressed="false" disabled>Swipe</button><button class="action" type="button" data-pair-mode="onion" aria-pressed="false" disabled>Onion skin</button><label data-pair-range-wrap hidden><span data-pair-range-label>Swipe</span><input data-pair-range type="range" min="0" max="100" value="50" disabled aria-label="Swipe reveal"><output data-pair-percent>50%</output></label></div>
   <div class="pair-details" hidden></div>
   <div class="inspection-surface" tabindex="0"></div>
@@ -57,6 +59,8 @@ export const VIEWER_SCRIPT = `
   const position = dialog.querySelector('[data-viewer-position]');
   const help = dialog.querySelector('.viewer-help');
   const navigationHelp = dialog.querySelector('.viewer-navigation-help');
+  const zoomHelp = dialog.querySelector('[data-viewer-zoom-help]');
+  const zoomHelpText = zoomHelp.textContent;
   const pairControls = dialog.querySelector('.pair-controls');
   const pairSurface = dialog.querySelector('.pair-surface');
   const pairDetails = dialog.querySelector('.pair-details');
@@ -105,18 +109,24 @@ export const VIEWER_SCRIPT = `
     openerKind = null;
     previousButton.hidden = nextButton.hidden = position.hidden = navigationHelp.hidden = true;
   };
+  const setHelp = (fittedText) => {
+    help.classList.toggle('fitted', Boolean(fittedText));
+    zoomHelp.textContent = fittedText || zoomHelpText;
+  };
   const pairStage = (pane) => pane.querySelector('.pair-stage');
   const pairSize = () => {
     if (viewerMode !== 'pair' || !pairSources || !dialog.open) return;
+    toggleButton.hidden = false;
+    const details = 'A ' + pairSources[0].naturalWidth + '×' + pairSources[0].naturalHeight + ' · B ' + pairSources[1].naturalWidth + '×' + pairSources[1].naturalHeight + (pairSources[0].naturalWidth !== pairSources[1].naturalWidth || pairSources[0].naturalHeight !== pairSources[1].naturalHeight ? ' · aligned at top left' : '');
+    pairDetails.textContent = details + ' · These screenshots already fit at actual pixels.';
     const dimensions = pairSources.map((item) => ({ width: item.naturalWidth / dpr(), height: item.naturalHeight / dpr() }));
     const stageWidth = Math.max(...dimensions.map((item) => item.width));
     const stageHeight = Math.max(...dimensions.map((item) => item.height));
-    let fit;
-    if (pairMode === 'side') {
-      fit = Math.min(1, ...pairPanes.flatMap((pane, index) => [pane.clientWidth / dimensions[index].width, (pane.clientHeight - pairStage(pane).offsetTop) / dimensions[index].height]));
-    } else {
-      fit = Math.min(1, overlayPane.clientWidth / stageWidth, overlayPane.clientHeight / stageHeight);
-    }
+    const measure = () => pairMode === 'side'
+      ? Math.min(1, ...pairPanes.flatMap((pane, index) => [pane.clientWidth / dimensions[index].width, (pane.clientHeight - pairStage(pane).offsetTop) / dimensions[index].height]))
+      : Math.min(1, overlayPane.clientWidth / stageWidth, overlayPane.clientHeight / stageHeight);
+    let fit = measure();
+    if (fit < 1) { pairDetails.textContent = details; fit = measure(); }
     const scale = actual ? 1 : Math.max(0, fit);
     pairPanes.forEach((pane, index) => {
       const stage = pairStage(pane);
@@ -133,11 +143,8 @@ export const VIEWER_SCRIPT = `
       img.style.width = dimensions[index].width * scale + 'px';
       img.style.height = dimensions[index].height * scale + 'px';
     });
-    const toggleWasHidden = toggleButton.hidden;
-    toggleButton.hidden = fit >= 1;
-    toggleButton.textContent = actual ? 'Fit to window' : 'Actual pixels';
-    pairDetails.textContent = 'A ' + pairSources[0].naturalWidth + '×' + pairSources[0].naturalHeight + ' · B ' + pairSources[1].naturalWidth + '×' + pairSources[1].naturalHeight + (pairSources[0].naturalWidth !== pairSources[1].naturalWidth || pairSources[0].naturalHeight !== pairSources[1].naturalHeight ? ' · aligned at top left' : '');
-    if (toggleWasHidden !== toggleButton.hidden) pairSize();
+    toggleButton.disabled = fit >= 1;
+    toggleButton.textContent = actual && fit < 1 ? 'Fit to window' : 'Actual pixels';
   };
   const pairReveal = () => {
     pairPercent.textContent = pairRange.value + '%';
@@ -200,14 +207,17 @@ export const VIEWER_SCRIPT = `
     if (!image || !dialog.open) return;
     const width = image.naturalWidth / dpr();
     const height = image.naturalHeight / dpr();
-    const fit = Math.min(surface.clientWidth / width, surface.clientHeight / height, 1);
+    const measure = () => Math.min(surface.clientWidth / width, surface.clientHeight / height, 1);
+    toggleButton.hidden = false;
+    setHelp('This screenshot already fits at actual pixels.');
+    let fit = measure();
+    if (fit < 1) { setHelp(); fit = measure(); }
     if (fit === 1) actual = false;
     image.style.width = width * (actual ? 1 : fit) + 'px';
     image.style.height = height * (actual ? 1 : fit) + 'px';
     image.classList.toggle('actual', actual);
     image.classList.toggle('zoomable', fit < 1 && !actual);
-    toggleButton.hidden = fit === 1;
-    help.hidden = fit === 1;
+    toggleButton.disabled = fit === 1;
     toggleButton.textContent = actual ? 'Fit to window' : 'Actual pixels';
     if (anchor) {
       align(anchor);
@@ -224,7 +234,7 @@ export const VIEWER_SCRIPT = `
     }
   };
   const toggle = (anchor) => {
-    if (!image?.naturalWidth || toggleButton.hidden || dialog.dataset.viewerState !== 'ready') return;
+    if (!image?.naturalWidth || toggleButton.disabled || dialog.dataset.viewerState !== 'ready') return;
     dialog.removeAttribute('data-viewer-state');
     const token = ++generation;
     actual = !actual;
@@ -359,7 +369,7 @@ export const VIEWER_SCRIPT = `
   surface.addEventListener('click', (event) => {
     const pointer = event.isTrusted ? lastPointerUp : null;
     lastPointerUp = null;
-    if (event.target !== image || toggleButton.hidden) return;
+    if (event.target !== image || toggleButton.disabled) return;
     const rect = image.getBoundingClientRect();
     const clientX = pointer?.clientX ?? event.clientX;
     const clientY = pointer?.clientY ?? event.clientY;

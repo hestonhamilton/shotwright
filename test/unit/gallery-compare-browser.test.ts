@@ -136,6 +136,11 @@ it('opens A, B, and Diff without CSP violations or network requests and leaves n
         'true',
       )
       expect(await page.locator('.pair-controls').isVisible()).toBe(true)
+      expect(await page.locator('[data-viewer-toggle]').isVisible()).toBe(true)
+      expect(await page.locator('[data-viewer-toggle]').isDisabled()).toBe(true)
+      expect(await page.locator('.pair-details').textContent()).toContain(
+        'These screenshots already fit at actual pixels.',
+      )
       await page.locator('[data-pair-mode="swipe"]').click()
       expect(await page.locator('.pair-surface img[src]').count()).toBe(4)
       await page.locator('[data-pair-range]').fill('35')
@@ -204,8 +209,11 @@ it('opens A, B, and Diff without CSP violations or network requests and leaves n
         expect(await page.locator('.inspection-image').getAttribute('src')).toBe(
           await page.locator(`#pair-0-${side}`).getAttribute('src'),
         )
-        expect(await page.locator('[data-viewer-toggle]').isHidden()).toBe(true)
-        expect(await page.locator('.viewer-help').isHidden()).toBe(true)
+        expect(await page.locator('[data-viewer-toggle]').isVisible()).toBe(true)
+        expect(await page.locator('[data-viewer-toggle]').isDisabled()).toBe(true)
+        expect(await page.locator('.viewer-help').innerText()).toBe(
+          'This screenshot already fits at actual pixels.',
+        )
         const styles = await page.locator('.inspection-image').evaluate((image) => {
           const view = image.ownerDocument.defaultView!
           return {
@@ -334,6 +342,7 @@ it('keeps pair geometry, panning, and overlay controls usable at desktop and nar
           }))
         })
       let dimensions = await measure()
+      expect(await page.locator('.pair-details').textContent()).not.toContain('already fit')
       expect(
         Math.abs(dimensions[0]!.image.width / 1200 - dimensions[1]!.image.width / 600),
       ).toBeLessThan(0.01)

@@ -427,6 +427,7 @@ describe('gallery rendering', () => {
     expect(html.match(/Referenced by 3 shots in this spec/g) ?? []).toHaveLength(1)
     expect(html.match(/Download video/g) ?? []).toHaveLength(1)
     expect(html.match(/Download trace/g) ?? []).toHaveLength(1)
+    expect(html).toContain('href="#artifacts-0">Videos and traces</a>')
     expect(html).toContain(
       'Keep this gallery in its run folder so available video and trace links work.',
     )
@@ -480,6 +481,8 @@ describe('gallery rendering', () => {
     const html = renderGallery(loadGalleryModel(runDir))
     expect(html.match(/No video referenced/g) ?? []).toHaveLength(1)
     expect(html.match(/No trace referenced/g) ?? []).toHaveLength(1)
+    expect(html).not.toContain('href="#artifacts-0"')
+    expect(html).toContain('Original available to download · 100×80 pixels')
     expect(html).not.toMatch(/<video\b/i)
     expect(html).toContain('No videos or traces linked to screenshots')
   })

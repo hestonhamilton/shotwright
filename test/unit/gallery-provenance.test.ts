@@ -181,7 +181,24 @@ it('escapes gallery metadata and labels the configured channel', () => {
   expect(html).toContain('&lt;project&gt;&amp;: chromium 1.2 · configured channel chrome')
   expect(html).not.toContain('<project>')
   expect(html).toContain('<dt>Environment</dt><dd>linux · debian 12</dd>')
-  expect(html).toContain('executable managed chromium-1/chrome')
+  expect(html).toContain(
+    '<details><summary>Executable</summary>managed chromium-1/chrome · SHA-256',
+  )
+  const unbound = makeManifest({
+    ...known,
+    browsers: [{ ...known.browsers![0]!, executable: null }],
+  })
+  expect(
+    renderGallery({
+      manifest: unbound,
+      specs: [],
+      diagnostics: [],
+      manifestByteLength: 1,
+      sourceManifestVersion: 2,
+    }),
+  ).toContain(
+    '<div>desktop: chromium 1.2 · configured channel chrome · executable unavailable</div>',
+  )
   expect(
     renderGallery({
       manifest: makeManifest(),

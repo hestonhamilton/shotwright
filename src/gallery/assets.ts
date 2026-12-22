@@ -52,7 +52,8 @@ h1 { margin: 0; overflow-wrap: anywhere; font-size: clamp(22px, 4vw, 34px); line
 }
 .run-facts-disclosure { margin-top: 10px; }
 .run-facts-disclosure summary { min-height: 44px; }
-.runfacts div { min-width: 0; padding: 10px; border-left: 2px solid var(--line); }
+.runfacts > div { min-width: 0; padding: 10px; border-left: 2px solid var(--line); }
+.runfacts dd > div + div { margin-top: 8px; }
 dt { color: var(--muted); font-size: 12px; }
 dd { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 650; }
 .controls {
@@ -271,7 +272,7 @@ export const GALLERY_SCRIPT = `
   search.addEventListener('input', apply);
   search.disabled = false;
   document.querySelectorAll('.placeholder-copy').forEach((copy) => {
-    copy.textContent = copy.textContent.replace('Original available to download', 'Original queued');
+    copy.textContent = copy.textContent.replace('Original available to download', 'Preview not loaded yet');
   });
   document.querySelectorAll('[data-filter]').forEach((button) => {
     button.addEventListener('click', () => {
