@@ -1384,9 +1384,14 @@ describe('consumer workflow contract', () => {
     const result = runWorkflowArgsEncoder(args)
     expect(result.status).not.toBe(0)
     expect(result.stderr).toContain(
-      'playwright-args cannot override config, trace, reporter or output',
+      '::error::playwright-args cannot override config, trace, reporter or output',
     )
     expect(fs.existsSync(result.outputFile)).toBe(false)
+  })
+  it('accepts harmless short options in playwright-args', () => {
+    const result = runWorkflowArgsEncoder(['-x', '-j1', '-g', 'checkout'])
+    expect(result.status).toBe(0)
+    expect(fs.readFileSync(result.outputFile, 'utf8')).toBe('-x\0-j1\0-g\0checkout\0')
   })
   it('round-trips three safe playwright-args through the runtime NUL file', () => {
     const result = runWorkflowArgsEncoder(['--workers=1', '--grep', 'x y'])
