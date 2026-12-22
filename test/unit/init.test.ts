@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -163,7 +164,7 @@ describe('InitOutcome output coherence', () => {
         applyInitPlan(planInit(cwd, readTemplate))
         const skill = path.join(cwd, '.claude', 'skills', 'shots-harness', 'SKILL.md')
         fs.writeFileSync(skill, 'project skill')
-        fs.writeFileSync(skill + '.new', readTemplate('skills/shots-harness/SKILL.md'))
+        applyInitPlan(planInit(cwd, readTemplate))
         return applyInitPlan(planInit(cwd, readTemplate))
       },
       outcome: 'nothing-changed-review-pending',
@@ -619,9 +620,7 @@ describe('planInit', () => {
 
     const result = applyInitPlan(planInit(cwd, readTemplate))
     expect(fs.readFileSync(skill, 'utf8')).toBe('project skill')
-    expect(fs.readFileSync(skill + '.new', 'utf8')).toBe(
-      readTemplate('skills/shots-harness/SKILL.md'),
-    )
+    expect(fs.readFileSync(skill + '.new', 'utf8')).toBe(markedSkill())
     expect(formatInitResult(result)).toContain('Needs your review')
 
     const rerun = applyInitPlan(planInit(cwd, readTemplate))
@@ -643,6 +642,114 @@ describe('planInit', () => {
       '.claude/skills/shots-harness/SKILL.md.new',
     )
     expect(formatInitResult(result)).toContain('both differ from the packaged guidance')
+    expect(fs.readFileSync(skill + '.new', 'utf8')).toBe('other new')
+  })
+
+  it('stays silent for a customised skill that carries the current marker', () => {
+    const cwd = fixture({ packageJson: {} })
+    const skill = path.join(cwd, '.claude/skills/shots-harness/SKILL.md')
+    applyInitPlan(planInit(cwd, readTemplate))
+    fs.writeFileSync(skill, 'project notes\n' + fs.readFileSync(skill, 'utf8'))
+
+    for (const stale of [null, 'other new']) {
+      if (stale !== null) fs.writeFileSync(skill + '.new', stale)
+      const plan = planInit(cwd, readTemplate)
+      expect(plan.actions).toEqual([])
+      expect(plan.needsReview).toEqual([])
+      expect(plan.upToDate).toContain('.claude/skills/shots-harness/SKILL.md')
+    }
+  })
+
+  it('proposes .new when the shipped template is newer than the marker', () => {
+    const cwd = fixture({ packageJson: {} })
+    applyInitPlan(planInit(cwd, readTemplate))
+
+    const newer = (rel: string) =>
+      readTemplate(rel) + (rel.endsWith('SKILL.md') ? 'new guidance\n' : '')
+    const result = applyInitPlan(planInit(cwd, newer))
+    expect(result.written.map((action) => action.path)).toEqual([
+      '.claude/skills/shots-harness/SKILL.md.new',
+    ])
+    expect(formatInitResult(result)).toContain('keeping the shotwright-template line')
+  })
+
+  it('refreshes a leftover .new for a newer template unless the consumer edited it', () => {
+    const cwd = fixture({ packageJson: {} })
+    const skill = path.join(cwd, '.claude/skills/shots-harness/SKILL.md')
+    fs.mkdirSync(path.dirname(skill), { recursive: true })
+    fs.writeFileSync(skill, 'project skill\n')
+    applyInitPlan(planInit(cwd, readTemplate))
+    const leftover = fs.readFileSync(skill + '.new', 'utf8')
+    fs.writeFileSync(skill, 'project skill\n' + leftover)
+
+    const newer = (rel: string) =>
+      readTemplate(rel) + (rel.endsWith('SKILL.md') ? 'new guidance\n' : '')
+    applyInitPlan(planInit(cwd, newer))
+    expect(fs.readFileSync(skill + '.new', 'utf8')).toContain('new guidance')
+
+    for (const edit of ['my edit\n' + leftover, leftover.replace(' -->', ' my note -->')]) {
+      fs.writeFileSync(skill + '.new', edit)
+      const edited = applyInitPlan(planInit(cwd, newer))
+      expect(edited.written).toEqual([])
+      expect(formatInitResult(edited)).toContain('Delete the .new file')
+      expect(fs.readFileSync(skill + '.new', 'utf8')).toBe(edit)
+    }
+  })
+
+  it('refuses a SKILL.md.new that links outside the repository', () => {
+    const cwd = fixture({ packageJson: {} })
+    const skill = path.join(cwd, '.claude/skills/shots-harness/SKILL.md')
+    const outside = path.join(tempDir(), 'outside.md')
+    fs.mkdirSync(path.dirname(skill), { recursive: true })
+    fs.writeFileSync(skill, 'project skill')
+    fs.writeFileSync(outside, readTemplate('skills/shots-harness/SKILL.md'))
+    fs.symlinkSync(outside, skill + '.new')
+
+    expect(() => planInit(cwd, readTemplate)).toThrow(/outside the containing Git root/)
+  })
+
+  it('treats an unmarked copy of the current template as up to date', () => {
+    const cwd = fixture({ packageJson: {} })
+    const skill = path.join(cwd, '.claude/skills/shots-harness/SKILL.md')
+    fs.mkdirSync(path.dirname(skill), { recursive: true })
+    fs.writeFileSync(skill, readTemplate('skills/shots-harness/SKILL.md'))
+
+    applyInitPlan(planInit(cwd, readTemplate))
+    expect(fs.existsSync(skill + '.new')).toBe(false)
+    expect(planInit(cwd, readTemplate).needsReview).toEqual([])
+  })
+
+  it('goes silent once an unmarked consumer merges the marked .new and deletes it', () => {
+    const cwd = fixture({ packageJson: {} })
+    const skill = path.join(cwd, '.claude/skills/shots-harness/SKILL.md')
+    fs.mkdirSync(path.dirname(skill), { recursive: true })
+    fs.writeFileSync(skill, 'project skill\n')
+
+    applyInitPlan(planInit(cwd, readTemplate))
+    fs.writeFileSync(skill, 'project skill\n' + fs.readFileSync(skill + '.new', 'utf8'))
+    fs.rmSync(skill + '.new')
+
+    const plan = planInit(cwd, readTemplate)
+    expect(plan.actions).toEqual([])
+    expect(plan.needsReview).toEqual([])
+  })
+
+  it('rewrites an untouched unmarked .new from an older release', () => {
+    const cwd = fixture({ packageJson: {} })
+    const skill = path.join(cwd, '.claude/skills/shots-harness/SKILL.md')
+    fs.mkdirSync(path.dirname(skill), { recursive: true })
+    fs.writeFileSync(skill, 'project skill')
+    fs.writeFileSync(skill + '.new', readTemplate('skills/shots-harness/SKILL.md'))
+
+    const result = applyInitPlan(planInit(cwd, readTemplate))
+    expect(result.written).toContainEqual(
+      expect.objectContaining({
+        path: '.claude/skills/shots-harness/SKILL.md.new',
+        kind: 'update',
+      }),
+    )
+    expect(result.plan.needsReview).toHaveLength(1)
+    expect(fs.readFileSync(skill + '.new', 'utf8')).toBe(markedSkill())
   })
 
   it('reports symlinked skill destinations before writing through them', () => {
@@ -969,6 +1076,12 @@ function partialUpdateFixture(options: { vite: boolean }): string {
   delete pkg.scripts
   fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
   return cwd
+}
+
+function markedSkill(): string {
+  const template = readTemplate('skills/shots-harness/SKILL.md')
+  const hash = createHash('sha256').update(template).digest('hex').slice(0, 12)
+  return `${template}<!-- shotwright-template ${hash}: keep this line; init uses it to tell which template you merged -->\n`
 }
 
 function tempDir(): string {
