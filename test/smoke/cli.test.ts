@@ -604,7 +604,7 @@ function expectFiveShotGallery(): void {
   )
   expect(html).toContain('<dt>Only filter</dt><dd>None</dd>')
   expect(html).toContain('<dt>Shotwright video flag</dt><dd>Off</dd>')
-  expect(html).toContain('<dt>Shotwright trace flag</dt><dd>Off</dd>')
+  expect(html).toContain('<dt>Traces recorded</dt><dd>No</dd>')
   expect(html).toContain('<span class="badge">5 shots</span>')
   expect(html).toContain('<span class="badge">2 specs</span>')
   expect(occurrences(html, 'No videos or traces linked to screenshots')).toBe(1)

@@ -435,6 +435,7 @@ when later steps should skip after a failure.
 - While `shotwright run` evaluates the config, each is exactly `'1'` when its
   shotwright flag was requested and `'0'` otherwise. Compare with `'1'`.
 - The CLI supplies both values to the config process.
+- The manifest's `flags.trace` is separate: it says whether the run holds a trace.
 - They describe shotwright CLI flag intent, not whether recording ultimately
   occurs. `shotwright run -- --trace on` leaves `SHOTWRIGHT_TRACE` at `'0'`,
   because that trace mode is passed to Playwright. Conversely,
