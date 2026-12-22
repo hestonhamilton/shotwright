@@ -4,7 +4,6 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { parseRunArgs } from '../../src/cli.js'
 import { GALLERY_CSS, GALLERY_SCRIPT } from '../../src/gallery/assets.js'
 import { VIEWER_SCRIPT } from '../../src/gallery/viewer.js'
 import { generateGallery } from '../../src/gallery/generate.js'
@@ -427,15 +426,11 @@ describe('gallery rendering', () => {
     expect(html).toContain('Screenshot unavailable')
   })
 
-  it('keeps Shotwright flags distinct from Playwright trace passthrough', () => {
+  it('reports no recorded traces for a run without any', () => {
     const runDir = path.join(tmpDir(), 'run')
-    const args = parseRunArgs(['--', '--trace', 'retain-on-failure'])
-    expect(args.passthrough).toEqual(['--trace', 'retain-on-failure'])
-    const value = manifest('run', [shot('one', 'home.shots.ts', 0)])
-    value.flags.trace = args.trace
-    writeRun(runDir, value)
+    writeRun(runDir, manifest('run', [shot('one', 'home.shots.ts', 0)]))
     const html = renderGallery(loadGalleryModel(runDir))
-    expect(html).toContain('<dt>Shotwright trace flag</dt><dd>Off</dd>')
+    expect(html).toContain('<dt>Traces recorded</dt><dd>No</dd>')
     expect(html).toContain('No videos or traces linked to screenshots')
   })
 

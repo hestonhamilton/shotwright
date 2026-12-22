@@ -162,7 +162,7 @@ export default class ShotwrightReporter implements Reporter {
       flags: {
         only: parseOnly(process.env.SHOTWRIGHT_ONLY),
         video: process.env.SHOTWRIGHT_VIDEO === '1',
-        trace: process.env.SHOTWRIGHT_TRACE === '1',
+        trace: [...artifacts.values()].some((media) => media.trace !== null),
       },
       status: result.status,
       publication: { evidence, gallery: { ok: true } },

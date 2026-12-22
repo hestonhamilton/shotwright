@@ -305,7 +305,8 @@ flag intent, not whether recording ultimately occurs. For example,
 `shotwright run -- --trace on` leaves `SHOTWRIGHT_TRACE` at `'0'` because that
 trace mode is passed to Playwright. Conversely,
 `shotwright run --trace -- --trace off` leaves it at `'1'`, although Playwright
-can disable tracing. The CLI supplies both values to the config process.
+can disable tracing. The CLI supplies both values to the config process. The
+manifest's `flags.trace` is separate: it says whether the run holds a trace.
 
 `videoSize` requests one recorded video frame size for all projects when
 `--video` is on. It does not set screenshot dimensions or ensure page content
