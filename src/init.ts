@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as YAML from 'yaml'
@@ -623,45 +624,62 @@ function planSkill(plan: InitPlan, contents: string): void {
   if (destination.symlinkNotice) plan.notices.push(destination.symlinkNotice)
   const rel = '.claude/skills/shots-harness/SKILL.md'
   const absolute = path.join(plan.root, rel)
+  const marked = markSkill(contents)
   const existing = readOptional(absolute)
   if (existing === null) {
     plan.actions.push({
       path: rel,
       label: destination.displayPath,
       kind: 'create',
-      write: () => writeFileCreatingParents(absolute, contents),
+      write: () => writeFileCreatingParents(absolute, marked),
     })
-  } else if (existing === contents) {
+  } else if (
+    existing === contents ||
+    existing.includes(`shotwright-template ${skillHash(contents)}`)
+  ) {
     plan.upToDate.push(rel)
   } else {
     const newRel = rel + '.new'
     const newAbsolute = path.join(plan.root, newRel)
+    assertContained(plan.root, newAbsolute)
     const newExisting = readOptional(newAbsolute)
-    if (newExisting === contents) {
+    // Only a .new the consumer has not edited is safe to rewrite.
+    if (newExisting === null || newExisting === contents || isUntouchedProposal(newExisting)) {
+      if (newExisting !== marked) {
+        plan.actions.push({
+          path: newRel,
+          label: newRel,
+          kind: newExisting === null ? 'create' : 'update',
+          write: () => writeFileCreatingParents(newAbsolute, marked),
+        })
+      }
       plan.needsReview.push({
         path: newRel,
         detail:
-          'your SKILL.md differs and was not overwritten; compare and merge if you want the updated guidance',
-      })
-    } else if (newExisting === null) {
-      plan.actions.push({
-        path: newRel,
-        label: newRel,
-        kind: 'create',
-        write: () => writeFileCreatingParents(newAbsolute, contents),
-      })
-      plan.needsReview.push({
-        path: newRel,
-        detail:
-          'your SKILL.md differs and was not overwritten; compare and merge if you want the updated guidance',
+          'your SKILL.md differs and was not overwritten; compare and merge if you want the updated guidance, keeping the shotwright-template line',
       })
     } else {
       plan.needsReview.push({
         path: `${rel} and ${newRel}`,
-        detail: 'both differ from the packaged guidance; neither was overwritten',
+        detail:
+          'both differ from the packaged guidance; neither was overwritten. Delete the .new file to get a fresh copy',
       })
     }
   }
+}
+
+function skillHash(contents: string): string {
+  return createHash('sha256').update(contents).digest('hex').slice(0, 12)
+}
+
+function markSkill(contents: string): string {
+  return `${contents}<!-- shotwright-template ${skillHash(contents)}: keep this line; init uses it to tell which template you merged -->\n`
+}
+
+/** True when the file is exactly what init wrote: its text plus the marker for that text. */
+function isUntouchedProposal(proposal: string): boolean {
+  const markerStart = proposal.lastIndexOf('<!-- shotwright-template ')
+  return markerStart !== -1 && markSkill(proposal.slice(0, markerStart)) === proposal
 }
 
 function formatHeadline(outcome: InitOutcome): string {
