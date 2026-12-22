@@ -31,7 +31,11 @@ export const VIEWER_CSS = `
 .pair-stage { position: relative; flex: none; background-color: #aaa; background-image: linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%); background-size: 16px 16px; background-position: 0 0,0 8px,8px -8px,-8px 0; }
 .pair-stage img { position: absolute; top: 0; left: 0; max-width: none; max-height: none; }
 .pair-overlay { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; }
-.pair-overlay .pair-stage { margin: auto; }
+.pair-overlay .pair-stage { margin: auto; overflow: clip; }
+.pair-swipe-labels { position: sticky; top: 0; left: 0; z-index: 2; }
+.pair-swipe-labels:not([hidden]) { display: flex; justify-content: space-between; }
+.pair-swipe-labels span { padding: 2px 6px; background: var(--panel); }
+.pair-divider { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px #000; pointer-events: none; }
 .pair-layer-b { position: absolute; inset: 0; }
 .pair-error { margin: auto; }
 @media (max-width: 624px) { .pair-surface.side-by-side { flex-direction: column; } }
@@ -43,7 +47,7 @@ export const VIEWER_DIALOG = `<dialog class="viewer-dialog" id="inspection-dialo
   <div class="pair-controls" hidden><button class="action" type="button" data-pair-mode="side" aria-pressed="true" disabled>Side by side</button><button class="action" type="button" data-pair-mode="swipe" aria-pressed="false" disabled>Swipe</button><button class="action" type="button" data-pair-mode="onion" aria-pressed="false" disabled>Onion skin</button><label data-pair-range-wrap hidden><span data-pair-range-label>Swipe</span><input data-pair-range type="range" min="0" max="100" value="50" disabled aria-label="Swipe reveal"><output data-pair-percent>50%</output></label></div>
   <div class="pair-details" hidden></div>
   <div class="inspection-surface" tabindex="0"></div>
-  <div class="pair-surface side-by-side" hidden><div class="pair-pane" data-pair-pane="a"><span class="pair-pane-label">A</span><div class="pair-stage"><img alt="A screenshot"></div></div><div class="pair-pane" data-pair-pane="b"><span class="pair-pane-label">B</span><div class="pair-stage"><img alt="B screenshot"></div></div><div class="pair-pane pair-overlay" hidden><div class="pair-stage"><img alt="A screenshot"><div class="pair-layer-b"><img alt="B screenshot"></div></div></div><p class="pair-error" hidden>Comparison images unavailable.</p></div>
+  <div class="pair-surface side-by-side" hidden><div class="pair-pane" data-pair-pane="a"><span class="pair-pane-label">A</span><div class="pair-stage"><img alt="A screenshot"></div></div><div class="pair-pane" data-pair-pane="b"><span class="pair-pane-label">B</span><div class="pair-stage"><img alt="B screenshot"></div></div><div class="pair-pane pair-overlay" hidden><div class="pair-swipe-labels" hidden><span>B</span><span>A</span></div><div class="pair-stage"><img alt="A screenshot"><div class="pair-layer-b"><img alt="B screenshot"></div><div class="pair-divider" aria-hidden="true" hidden></div></div></div><p class="pair-error" hidden>Comparison images unavailable.</p></div>
 </dialog>`
 
 export const VIEWER_SCRIPT = `
@@ -67,6 +71,8 @@ export const VIEWER_SCRIPT = `
   const pairModes = Array.from(dialog.querySelectorAll('[data-pair-mode]'));
   const pairPanes = Array.from(dialog.querySelectorAll('[data-pair-pane]'));
   const overlayPane = dialog.querySelector('.pair-overlay');
+  const swipeLabels = dialog.querySelector('.pair-swipe-labels');
+  const pairDivider = dialog.querySelector('.pair-divider');
   const pairError = dialog.querySelector('.pair-error');
   const pairImages = Array.from(pairSurface.querySelectorAll('img'));
   let viewerMode = 'closed';
@@ -115,7 +121,7 @@ export const VIEWER_SCRIPT = `
     if (pairMode === 'side') {
       fit = Math.min(1, ...pairPanes.flatMap((pane, index) => [pane.clientWidth / dimensions[index].width, (pane.clientHeight - pairStage(pane).offsetTop) / dimensions[index].height]));
     } else {
-      fit = Math.min(1, overlayPane.clientWidth / stageWidth, overlayPane.clientHeight / stageHeight);
+      fit = Math.min(1, overlayPane.clientWidth / stageWidth, (overlayPane.clientHeight - pairStage(overlayPane).offsetTop) / stageHeight);
     }
     const scale = actual ? 1 : Math.max(0, fit);
     pairPanes.forEach((pane, index) => {
@@ -144,6 +150,7 @@ export const VIEWER_SCRIPT = `
     const layer = overlayPane.querySelector('.pair-layer-b');
     layer.style.clipPath = pairMode === 'swipe' ? 'inset(0 ' + (100 - Number(pairRange.value)) + '% 0 0)' : '';
     layer.style.opacity = pairMode === 'onion' ? String(Number(pairRange.value) / 100) : '1';
+    pairDivider.style.left = pairRange.value + '%';
   };
   const setPairMode = (mode) => {
     if (pairMode === 'swipe' || pairMode === 'onion') pairValues[pairMode] = pairRange.value;
@@ -152,6 +159,7 @@ export const VIEWER_SCRIPT = `
     pairSurface.classList.toggle('side-by-side', mode === 'side');
     pairPanes.forEach((pane) => { pane.hidden = mode !== 'side'; pane.scrollLeft = pane.scrollTop = 0; });
     overlayPane.hidden = mode === 'side';
+    swipeLabels.hidden = pairDivider.hidden = mode !== 'swipe';
     overlayPane.scrollLeft = overlayPane.scrollTop = 0;
     pairRangeWrap.hidden = mode === 'side';
     pairRangeLabel.textContent = mode === 'swipe' ? 'Swipe' : 'Onion skin';

@@ -339,6 +339,40 @@ it('keeps pair geometry, panning, and overlay controls usable at desktop and nar
       ).toBeLessThan(0.01)
       if (viewport.width === 390)
         expect(dimensions[0]!.pane.bottom).toBeLessThan(dimensions[1]!.pane.top)
+      const labels = page.locator('.pair-swipe-labels')
+      const divider = page.locator('.pair-divider')
+      const dividerAt = () =>
+        divider.evaluate((element) => {
+          const line = element.getBoundingClientRect()
+          const stage = element.parentElement!.getBoundingClientRect()
+          return (
+            line.left +
+            line.width / 2 -
+            stage.left -
+            (stage.width *
+              Number.parseFloat((element as unknown as { style: { left: string } }).style.left)) /
+              100
+          )
+        })
+      await page.locator('[data-pair-mode="swipe"]').click()
+      expect(await labels.locator('span').allTextContents()).toEqual(['B', 'A'])
+      expect(await labels.isVisible()).toBe(true)
+      expect(await divider.isVisible()).toBe(true)
+      for (const value of ['50', '35']) {
+        await page.locator('[data-pair-range]').fill(value)
+        expect(await divider.getAttribute('style')).toContain(`left: ${value}%`)
+        expect(Math.abs(await dividerAt())).toBeLessThanOrEqual(1)
+      }
+      expect(
+        await page
+          .locator('.pair-overlay')
+          .evaluate((pane) => pane.scrollHeight - pane.clientHeight),
+      ).toBeLessThanOrEqual(0)
+      for (const mode of ['onion', 'side']) {
+        await page.locator(`[data-pair-mode="${mode}"]`).click()
+        expect(await labels.isHidden()).toBe(true)
+        expect(await divider.isHidden()).toBe(true)
+      }
       await page.locator('[data-viewer-toggle]').click()
       dimensions = await measure()
       expect(dimensions[0]!.image.width).toBeCloseTo(1200, 0)
