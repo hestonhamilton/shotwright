@@ -1,0 +1,49 @@
+# The smoke lane on GitHub. What it runs is defined once, in scripts/ci/smoke.sh.
+#
+# No path filter: a required check that a filter skips stays pending and blocks
+# the PR for good. The triggers match verify.yml for the reasons given there.
+name: Smoke
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # No `--with-deps`, as in verify.yml. Also installs the ffmpeg that video
+      # capture needs.
+      - name: Install Chromium
+        run: pnpm exec playwright install --only-shell chromium
+
+      - name: Run smoke lane
+        run: scripts/ci/smoke.sh

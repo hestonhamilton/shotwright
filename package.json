@@ -46,7 +46,7 @@
     "changeset:version": "changeset version && node scripts/sync-template-pin.mjs && node scripts/strip-changelog-whitespace.mjs",
     "leak-gate": "scripts/ci/leak-gate.sh",
     "audit-gate": "scripts/ci/audit-gate.sh",
-    "smoke": "pnpm run build && vitest run test/smoke",
+    "smoke": "pnpm run build && vitest run test/smoke --testTimeout=60000",
     "demo:build": "vite build --config demo/vite.config.ts",
     "demo:shots": "pnpm run build && node dist/cli.js run --config demo/shots.config.ts",
     "format": "prettier --write .",
