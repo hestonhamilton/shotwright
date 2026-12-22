@@ -141,6 +141,24 @@ describe('real Playwright contract consumer', () => {
     expect(fs.existsSync(path.join(dir, '.pw'))).toBe(false)
     expect(fs.existsSync(path.join(dir, '.sidecar'))).toBe(false)
   })
+  it.each([
+    { args: ['--trace'], recorded: true },
+    { args: ['--trace', 'on'], recorded: true },
+    { args: ['--trace', '--trace', 'off'], recorded: false },
+  ])('reports the recorded trace for $args', ({ args, recorded }) => {
+    const result = run([...args, '--grep', 'same name'])
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+    const { dir, manifest } = newest()
+    expect(manifest.flags.trace).toBe(recorded)
+    expect(manifest.shots).toHaveLength(2)
+    for (const shot of manifest.shots) {
+      if (recorded) expect(fs.existsSync(path.join(dir, shot.trace!))).toBe(true)
+      else expect(shot.trace).toBeNull()
+    }
+    const html = fs.readFileSync(path.join(dir, 'gallery.html'), 'utf8')
+    expect(html).toContain(`<dt>Traces recorded</dt><dd>${recorded ? 'Yes' : 'No'}</dd>`)
+    expect(html.includes('Download trace')).toBe(recorded)
+  })
   it('rejects same-spec duplicate even when separate tests captured it', () => {
     const previous = fs.readlinkSync(path.join(out, 'latest'))
     const result = run(['--grep', 'duplicate'])
