@@ -196,7 +196,10 @@ jobs:
             console.error('::error::playwright-args[' + controlIndex + '] contains a control character')
             process.exit(1)
           }
-          if (args.some((arg) => /^(--(config|trace|reporter|output)(=|$)|-x*c)/.test(arg))) throw new Error('playwright-args cannot override config, trace, reporter or output; set the config with config-path')
+          if (args.some((arg) => /^(--(config|trace|reporter|output)(=|$)|-x*c)/.test(arg))) {
+            console.error('::error::playwright-args cannot override config, trace, reporter or output; set the config with config-path')
+            process.exit(1)
+          }
           fs.writeFileSync(process.env.ARGS_FILE, Buffer.concat(args.map((arg) => Buffer.from(`${arg}\0`))))
           NODE
           mapfile -d '' -t args < "$args_file"
