@@ -126,6 +126,7 @@ describe('real Playwright contract consumer', () => {
     const { dir, manifest } = newest()
     expect(manifest.manifestVersion).toBe(2)
     expect(manifest.status).toBe('passed')
+    expect(result.stdout + result.stderr).not.toContain('paths above are temporary')
     expect(
       manifest.shots
         .filter((s) => s.name === 'shared')
@@ -234,7 +235,12 @@ describe('real Playwright contract consumer', () => {
           fs.existsSync(path.join(dir, f.file)),
       ),
     ).toBe(true)
-    expect(result.stderr + result.stdout).toContain('shotwright: copied error-context:')
+    const note = `shotwright: the .pw/ paths above are temporary and deleted at exit; failure files are kept in ${path.join(dir, 'failures')}`
+    expect((result.stdout + result.stderr).split('paths above are temporary')).toHaveLength(2)
+    expect(result.stderr).toContain(note)
+    const copied = /^shotwright: copied error-context: (.+)$/m.exec(result.stderr)!
+    expect(result.stderr.indexOf(note)).toBeLessThan(copied.index)
+    expect(fs.existsSync(copied[1]!)).toBe(true)
     expect(fs.existsSync(path.join(dir, '.pw'))).toBe(false)
     expect(fs.existsSync(path.join(dir, '.sidecar'))).toBe(false)
     expect(fs.readlinkSync(path.join(out, 'latest'))).toBe(prior)
