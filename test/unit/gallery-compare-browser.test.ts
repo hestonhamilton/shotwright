@@ -663,6 +663,7 @@ it('filters final compare pairs and keeps native jump links usable', async () =>
     await lenient.goto(pathToFileURL(lenientFile).href)
     expect(await lenient.locator('[data-compare-filter="gated"]').count()).toBe(0)
     expect(await lenient.locator('article.pair.gated').count()).toBe(0)
+    expect(await lenient.locator('main').textContent()).not.toMatch(/\bgated?\b/i)
     await lenient.close()
   } finally {
     await browser.close()
