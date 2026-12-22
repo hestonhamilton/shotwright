@@ -240,8 +240,9 @@ downloaded, so the runner image must already carry Chromium's system libraries.
 If the install with system packages fails, the workflow runs `apt-get update`
 and retries once. If the retry also fails, the job stops with an error saying
 the runner could not reach the Ubuntu archive. Some `ubuntu-26.04` runners
-intermittently cannot reach it, so rerun the job. Screenshots are not taken
-without Playwright's fonts.
+intermittently cannot reach it, so rerun the job. The same error also appears
+when the install failed for another reason, such as a failed browser download, so
+check the log above it. Screenshots are not taken without Playwright's fonts.
 
 ## Security warning
 
