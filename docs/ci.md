@@ -40,7 +40,7 @@ All inputs are optional.
 
 | Name | Type | Accepted values | Default | Effect |
 |---|---|---|---|---|
-| `mode` | string | `consumer`, `self` | `consumer` | `consumer` runs your installed package and is the one you want. `self` is only for shotwright's own CI. Any other value fails the run step. |
+| `mode` | string | `consumer`, `self` | `consumer` | `consumer` runs your installed package and is the one you want. `self` is only for shotwright's own CI. Any other value fails the job at its first step. |
 | `config-path` | string | path relative to `working-directory` | `shots.config.ts` | Config passed to `shotwright run --config`. |
 | `runs-on` | string | JSON array of runner labels | `'["ubuntu-latest"]'` | Runner for the job. |
 | `working-directory` | string | directory relative to the repository root, holding `package.json` and the lockfile | `.` | Where dependencies are installed and shots run. |
@@ -53,9 +53,9 @@ All inputs are optional.
 | `install-deps` | boolean | `true`, `false` | `true` | Also install Chromium's system packages (needs `sudo`). |
 
 `playwright-args` is rejected if it is not a JSON array of strings, if any
-element contains a control character, or if any element is `--trace`,
-`--reporter` or `--output`, alone or in `=value` form. Use the `traces` input
-for traces. `shotwright run` takes `--only` and `--video` from these arguments
+element contains a control character, or if any element is `--config`, `-c`,
+`--trace`, `--reporter` or `--output`, alone or with a value attached. Use the
+`config-path` input for the config and the `traces` input for traces. `shotwright run` takes `--only` and `--video` from these arguments
 itself, with a warning, so `'["--workers=1","--video"]'` records video.
 
 The generated caller overrides two defaults:
@@ -130,8 +130,9 @@ export default defineShotsConfig({
   are not.
 - Installs are locked: `npm ci`, `pnpm install --frozen-lockfile`, or for Yarn
   `--immutable` (`--frozen-lockfile` on Yarn 1).
-- **Browser:** Chromium only. The job first deletes `~/.cache/ms-playwright` on
-  the runner, which matters on self-hosted runners.
+- **Browser:** Chromium only, in Playwright's default cache. The job does not
+  clear that cache, but Playwright's installer removes browsers that no installed
+  Playwright on the runner uses.
 - **Workspaces:** the lockfile must be in `working-directory`. A workspace member
   whose lockfile is at the repository root is not supported.
 
@@ -224,8 +225,8 @@ jobs:
 With `upload: on-failure`, the artifact is uploaded when the shot step fails. A
 cancelled job uploads nothing, and `never` produces no artifact. A run directory
 left without a `manifest.json` is still uploaded, and the job summary labels it
-incomplete. If an upload is due but no run directory was created, for example
-because the config failed to load, the job reports that as an error.
+incomplete. If the shot step ran but created no run directory, for example because the config
+failed to load, and an upload is due, the job reports that as an error.
 
 Lower `retention-days` or narrow `upload` to control
 [Actions storage costs](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
@@ -238,11 +239,10 @@ started with no-new-privileges), set `install-deps: false`: only the browser is
 downloaded, so the runner image must already carry Chromium's system libraries.
 
 If the install with system packages fails, the workflow runs `apt-get update`
-and retries once. If the retry also fails, the job stops with an error saying
-the runner could not reach the Ubuntu archive. Some `ubuntu-26.04` runners
-intermittently cannot reach it, so rerun the job. The same error also appears
-when the install failed for another reason, such as a failed browser download, so
-check the log above it. Screenshots are not taken without Playwright's fonts.
+and retries once. If the retry also fails, the job stops with the error
+"Playwright Chromium install failed twice", and the log above it has the cause.
+Some `ubuntu-26.04` runners intermittently cannot reach the Ubuntu archive; if
+that is the cause, or a browser download failed, rerun the job.
 
 ## Security warning
 
