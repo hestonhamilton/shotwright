@@ -66,11 +66,16 @@ jobs:
       run:
         working-directory: ${{ inputs.working-directory }}
     steps:
-      - name: Validate upload policy
+      - name: Validate mode and upload policy
         working-directory: .
         env:
+          SHOTWRIGHT_MODE: ${{ inputs.mode }}
           UPLOAD_POLICY: ${{ inputs.upload }}
         run: |
+          case "$SHOTWRIGHT_MODE" in
+            consumer|self) ;;
+            *) echo "::error::unsupported shotwright mode '$SHOTWRIGHT_MODE' (expected consumer or self)"; exit 1 ;;
+          esac
           case "$UPLOAD_POLICY" in
             always|on-failure|never) ;;
             *) echo "::error::unsupported shotwright upload policy '$UPLOAD_POLICY' (expected always, on-failure, or never)"; exit 1 ;;
@@ -140,15 +145,16 @@ jobs:
           esac
       - name: Install default Playwright Chromium
         env:
+          SHOTWRIGHT_MODE: ${{ inputs.mode }}
           MANAGER: ${{ steps.package.outputs.manager }}
           INSTALL_DEPS: ${{ inputs.install-deps }}
         run: |
           set -euo pipefail
           deps_flag=()
           if [ "$INSTALL_DEPS" = true ]; then deps_flag=(--with-deps); fi
-          DEFAULT_BROWSER_CACHE="$HOME/.cache/ms-playwright"
-          rm -rf "$DEFAULT_BROWSER_CACHE"
-          mkdir -p "$DEFAULT_BROWSER_CACHE"
+          # Self mode proves a clean install into the default cache. A caller's runner
+          # may share that cache with other jobs, so consumer mode leaves it alone.
+          if [ "$SHOTWRIGHT_MODE" = self ]; then rm -rf "$HOME/.cache/ms-playwright"; fi
           pw_install() {
             case "$MANAGER" in
               npm) npm exec -- playwright install "$@" chromium ;;
@@ -162,7 +168,7 @@ jobs:
           # cannot find Playwright's universe font packages. Refresh apt and retry once.
           sudo apt-get update || true
           if pw_install --with-deps; then exit 0; fi
-          echo "::error title=Runner could not reach the Ubuntu archive::apt could not install Playwright's system packages (fonts) on this runner, even after apt-get update and a retry. This is a runner problem, not a project one: rerun the job. Screenshots are not taken without these fonts."
+          echo "::error title=Playwright Chromium install failed twice::The log above has the cause. If apt could not reach the Ubuntu archive or the browser download failed, rerun the job. Screenshots are not taken without Chromium and its system packages."
           exit 1
       - name: Run shotwright
         id: shot
@@ -190,7 +196,7 @@ jobs:
             console.error('::error::playwright-args[' + controlIndex + '] contains a control character')
             process.exit(1)
           }
-          if (args.some((arg) => /^(--trace|--reporter|--output)(=|$)/.test(arg))) throw new Error('playwright-args cannot override trace, reporter or output')
+          if (args.some((arg) => /^(--(config|trace|reporter|output)(=|$)|-x*c)/.test(arg))) throw new Error('playwright-args cannot override config, trace, reporter or output; set the config with config-path')
           fs.writeFileSync(process.env.ARGS_FILE, Buffer.concat(args.map((arg) => Buffer.from(`${arg}\0`))))
           NODE
           mapfile -d '' -t args < "$args_file"
@@ -205,11 +211,10 @@ jobs:
               esac
               ;;
             self) scripts/ci/shots.sh "$SHOTWRIGHT_CONFIG_PATH" ;;
-            *) echo "::error::unsupported shotwright mode: $SHOTWRIGHT_MODE"; exit 1 ;;
           esac
       - name: Resolve invocation run directory
         id: resolve
-        if: ${{ !cancelled() && (inputs.upload == 'always' || (inputs.upload == 'on-failure' && steps.shot.outcome == 'failure')) }}
+        if: ${{ !cancelled() && steps.shot.outcome != 'skipped' && (inputs.upload == 'always' || (inputs.upload == 'on-failure' && steps.shot.outcome == 'failure')) }}
         working-directory: .
         env:
           SHOTWRIGHT_RUN_DIR_FILE: ${{ runner.temp }}/shotwright-run-dir-${{ github.run_id }}-${{ github.run_attempt }}
