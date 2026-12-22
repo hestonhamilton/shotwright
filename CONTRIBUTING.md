@@ -75,6 +75,15 @@ Two caveats, so this section is not making a promise the repo does not keep:
   accountable for it. (The hook is a maintainer-side agent hook, not a git hook,
   so it does not run on a contributor's clone; the ban is enforced at review.)
 
+### Repository layout
+
+| Path | Purpose |
+|---|---|
+| `src/` | The package: config factory, `shot()` helpers, gallery/compare/CLI |
+| `templates/` | Files `init` scaffolds into a consuming project |
+| `demo/` | Tiny static demo app the harness self-tests against |
+| `docs/` | Design doc, ADRs, release runbook. PR numbers and short SHAs cited in documents dated before 2026-10-05 refer to the private pre-release history, not to this repository's PRs |
+
 ## 4. Before you open a PR
 
 ```sh
