@@ -38,6 +38,11 @@ future top-level `await` would prevent that loading.
 Run `init` from the package directory, including when it is nested in a larger
 Git repository.
 
+With Yarn 4, put `nodeLinker: node-modules` in `.yarnrc.yml` before you install.
+Under its default Plug'n'Play install, Playwright stops while loading its config
+with "Some options passed to require() aren't supported by PnP yet" (seen with
+Yarn 4.9.2 and Playwright 1.66.1).
+
 ### `init` options
 
 ```
