@@ -426,6 +426,16 @@ it('keeps pair geometry, panning, and overlay controls usable at desktop and nar
       expect(await page.locator('[data-pair-range]').inputValue()).toBe('0')
       await page.keyboard.press('End')
       expect(await page.locator('[data-pair-range]').inputValue()).toBe('100')
+      if (viewport.width === 1280) {
+        // Fully on B: where B has no pixels the grey checker shows, never A.
+        const box = (await overlay.boundingBox())!
+        const point = await page.screenshot({
+          clip: { x: box.x + box.width * 0.9, y: box.y + box.height * 0.1, width: 1, height: 1 },
+        })
+        const [red, green, blue] = PNG.sync.read(point).data
+        expect(green).toBe(red)
+        expect(blue).toBe(red)
+      }
       await page.locator('[data-pair-mode="onion"]').click()
       await page.locator('[data-pair-range]').fill('35')
       expect(

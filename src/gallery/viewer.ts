@@ -28,7 +28,8 @@ export const VIEWER_CSS = `
 .pair-surface { display: flex; flex: 1 1 auto; min-height: 0; width: 100%; gap: 8px; padding: 8px; box-sizing: border-box; background: var(--panel-2); }
 .pair-pane { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; background: var(--panel); }
 .pair-pane-label { position: sticky; top: 0; left: 0; z-index: 2; display: block; width: max-content; padding: 2px 6px; background: var(--panel); }
-.pair-stage { position: relative; flex: none; background-color: #aaa; background-image: linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%); background-size: 16px 16px; background-position: 0 0,0 8px,8px -8px,-8px 0; }
+.pair-stage { position: relative; flex: none; }
+.pair-stage, .pair-layer-b.swipe { background-color: #aaa; background-image: linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%); background-size: 16px 16px; background-position: 0 0,0 8px,8px -8px,-8px 0; }
 .pair-stage img { position: absolute; top: 0; left: 0; max-width: none; max-height: none; }
 .pair-overlay { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; }
 .pair-overlay .pair-stage { margin: auto; overflow: clip; }
@@ -148,6 +149,8 @@ export const VIEWER_SCRIPT = `
   const pairReveal = () => {
     pairPercent.textContent = pairRange.value + '%';
     const layer = overlayPane.querySelector('.pair-layer-b');
+    // Opaque in swipe, so A never shows through on B's side where B is smaller.
+    layer.classList.toggle('swipe', pairMode === 'swipe');
     layer.style.clipPath = pairMode === 'swipe' ? 'inset(0 ' + (100 - Number(pairRange.value)) + '% 0 0)' : '';
     layer.style.opacity = pairMode === 'onion' ? String(Number(pairRange.value) / 100) : '1';
     pairDivider.style.left = pairRange.value + '%';
