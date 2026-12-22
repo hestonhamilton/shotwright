@@ -557,6 +557,67 @@ describe('gallery browser behavior', () => {
     }
   })
 
+  it('gives phone filter chips a full-width scrolling row with the counter below it', async () => {
+    const runDir = path.join(root, 'chips')
+    const shots = [
+      [320, 568, 2],
+      [390, 844, 3],
+      [768, 1024, 2],
+      [1280, 800, 1],
+      [1440, 960, 2],
+      [2560, 1440, 1],
+    ].map(([width, height, deviceScaleFactor], index) =>
+      makeShot({
+        name: `shot-${index}`,
+        file: `shots/shot-${index}.png`,
+        viewport: { width: width!, height: height! },
+        deviceScaleFactor: deviceScaleFactor!,
+      }),
+    )
+    fs.mkdirSync(path.join(runDir, 'shots'), { recursive: true })
+    for (const shot of shots) fs.writeFileSync(path.join(runDir, shot.file), uniquePng(7))
+    fs.writeFileSync(
+      path.join(runDir, 'manifest.json'),
+      JSON.stringify(makeManifest({ runId: 'chips', shots })),
+    )
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    try {
+      await page.goto(pathToFileURL(generateGallery(runDir).galleryPath).href)
+      const layout = await page.locator('.chips').evaluate((chips) => {
+        const document = chips.ownerDocument
+        const style = (element: typeof chips) => document.defaultView!.getComputedStyle(element)
+        const row = chips.getBoundingClientRect()
+        const counter = document.querySelector('#result-count')!.getBoundingClientRect()
+        const search = document.querySelector('#search')!.getBoundingClientRect()
+        const boxes = Array.from(chips.querySelectorAll('.chip'), (chip) =>
+          (chip as typeof chips).getBoundingClientRect(),
+        )
+        return {
+          chipCount: boxes.length,
+          oneRow: new Set(boxes.map((box) => box.top)).size,
+          rowInset: search.width - row.width,
+          clearOfCounter: boxes.every((box) => box.bottom <= counter.top),
+          chipOverflow: chips.scrollWidth - chips.clientWidth,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          position: style(document.querySelector('.controls')!).position,
+        }
+      })
+      expect(layout.chipCount).toBeGreaterThanOrEqual(6)
+      expect(layout.oneRow).toBe(1)
+      expect(Math.abs(layout.rowInset)).toBeLessThanOrEqual(1)
+      expect(layout.clearOfCounter).toBe(true)
+      expect(layout.chipOverflow).toBeGreaterThan(0)
+      expect(layout.pageOverflow).toBeLessThanOrEqual(0)
+      expect(layout.position).toBe('sticky')
+      const last = page.locator('.chip').last()
+      await last.click()
+      expect(await last.getAttribute('aria-pressed')).toBe('true')
+    } finally {
+      await context.close()
+    }
+  })
+
   it('keeps a long mobile result count clear of the search label and input', async () => {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } })
     const page = await context.newPage()

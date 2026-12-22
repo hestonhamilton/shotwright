@@ -419,10 +419,27 @@ export function renderGallery(model: GalleryModel, runDir?: string): string {
     ]
       .filter(Boolean)
       .join(', ') || 'ok'
+  const testCounts = (
+    [
+      ['passed', 'passed'],
+      ['failed', 'failed'],
+      ['timedOut', 'timed out'],
+      ['interrupted', 'interrupted'],
+      ['skipped', 'skipped'],
+    ] as const
+  )
+    .map(([status, label]) => ({
+      status,
+      label,
+      total: manifest.tests.filter((test) => test.status === status).length,
+    }))
+    .filter(({ status, total }) => status === 'passed' || total > 0)
+    .map(({ label, total }) => `${total} ${label}`)
+    .join(' · ')
   const statusLine =
     model.sourceManifestVersion === 1
       ? 'Run status: unrecorded (manifest v1) · publication: unrecorded'
-      : `Run status: ${manifest.status} · tests: ${manifest.tests.filter((test) => test.status === 'passed').length}/${manifest.tests.length} · publication: ${publication}`
+      : `Run status: ${manifest.status} · tests: ${manifest.tests.length ? testCounts : 'none recorded'} · publication: ${publication}`
   const environment = manifest.environment
     ? `${manifest.environment.platform}${manifest.environment.distribution ? ` · ${manifest.environment.distribution.id} ${manifest.environment.distribution.versionId}` : ''}`
     : 'unavailable'

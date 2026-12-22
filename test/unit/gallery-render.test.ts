@@ -259,11 +259,30 @@ describe('gallery rendering', () => {
     }
     expect(html).toContain('104×84 derived')
     expect(html).toContain(
-      '<span class="badge durable">Run status: passed · tests: 0/0 · publication: ok</span>',
+      '<span class="badge durable">Run status: passed · tests: none recorded · publication: ok</span>',
     )
     expect(html).toContain('<noscript>')
     expect(html).toContain(
       `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">`,
+    )
+  })
+
+  it('counts v2 tests per status in a fixed order, omitting zero counts except passed', () => {
+    const runDir = path.join(tmpDir(), 'run')
+    const tests = (['skipped', 'interrupted', 'timedOut', 'failed', 'skipped'] as const).map(
+      (status, index) => ({
+        id: `${index}`,
+        title: status,
+        spec: 'a.shots.ts',
+        project: 'shots',
+        status,
+        retry: 0,
+        durationMs: 1,
+      }),
+    )
+    writeRun(runDir, makeManifest({ runId: 'run', tests }))
+    expect(renderGallery(loadGalleryModel(runDir))).toContain(
+      'tests: 0 passed · 1 failed · 1 timed out · 1 interrupted · 2 skipped · publication: ok',
     )
   })
 
@@ -298,7 +317,7 @@ describe('gallery rendering', () => {
       }),
     )
     expect(renderGallery(loadGalleryModel(runDir))).toContain(
-      '<span class="badge durable bad-status">Run status: failed · tests: 1/2 · publication: evidence failed</span>',
+      '<span class="badge durable bad-status">Run status: failed · tests: 1 passed · 1 failed · publication: evidence failed</span>',
     )
   })
 
