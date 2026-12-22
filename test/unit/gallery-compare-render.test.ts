@@ -635,14 +635,18 @@ it('words the gate only when strict or fail-on-change asks for one', () => {
       aRunDir: a,
       bRunDir: b,
     })
-    const text = (failOnChange: boolean, strict: boolean): string =>
+    const html = (failOnChange: boolean, strict: boolean): string =>
       renderCompare(model, failOnChange, {}, strict)
-        .replace(/<(head|script)\b[\s\S]*?<\/\1>/g, '')
-        .replace(/<[^>]*>/g, ' ')
-    expect(text(false, false)).not.toMatch(/\bgated?\b/i)
-    expect(text(false, false)).toContain('Changed 2')
-    expect(text(false, true)).toContain('2 pairs would count toward the gate')
-    expect(text(true, false)).toContain('2 pairs counted by gate')
+    // gallery-compare-browser.test.ts reads the plain page's whole text for gate wording.
+    const plain = html(false, false)
+    expect(plain).toContain('<p class="compare-summary">Changed 2</p>')
+    expect(plain).not.toContain('class="compare-gate"')
+    expect(plain).not.toContain('data-compare-filter="gated"')
+    expect(plain.match(/<span class="badge">artifact · changed<\/span>/g)).toHaveLength(2)
+    expect(html(false, true)).toContain(
+      '<p class="compare-gate">2 pairs would count toward the gate</p>',
+    )
+    expect(html(true, false)).toContain('<p class="compare-gate">2 pairs counted by gate</p>')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
