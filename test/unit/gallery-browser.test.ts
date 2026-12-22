@@ -543,7 +543,7 @@ describe('gallery browser behavior', () => {
         'Shot, spec, or test title',
       )
       expect(await page.locator('.keyboard').isHidden()).toBe(true)
-      expect(await page.locator('body').innerText()).not.toContain('Original queued')
+      expect(await page.locator('body').innerText()).not.toContain('Preview not loaded yet')
       expect(await page.locator('.placeholder-copy').first().textContent()).toContain(
         'Original available to download',
       )
@@ -664,8 +664,11 @@ describe('gallery browser behavior', () => {
       surfaceBox!.y + surfaceBox!.height / 2,
       0,
     )
-    expect(await page.locator('[data-viewer-toggle]').isHidden()).toBe(true)
-    expect(await page.locator('.viewer-help').isHidden()).toBe(true)
+    expect(await page.locator('[data-viewer-toggle]').isVisible()).toBe(true)
+    expect(await page.locator('[data-viewer-toggle]').isDisabled()).toBe(true)
+    expect(await page.locator('.viewer-help').innerText()).toBe(
+      'This screenshot already fits at actual pixels.',
+    )
     expect(
       await image.evaluate(
         (element) => element.ownerDocument.defaultView!.getComputedStyle(element).cursor,
@@ -674,9 +677,9 @@ describe('gallery browser behavior', () => {
     await image.click()
     expect(await image.evaluate((element) => element.classList.contains('actual'))).toBe(false)
     await page.setViewportSize({ width: 180, height: 250 })
-    await page.locator('[data-viewer-toggle]:visible').waitFor()
+    await page.locator('[data-viewer-toggle]:enabled').waitFor()
     expect(await page.locator('[data-viewer-toggle]').isVisible()).toBe(true)
-    expect(await page.locator('.viewer-help').isVisible()).toBe(true)
+    expect(await page.locator('.viewer-help').innerText()).toContain('Click the image to zoom')
     expect(
       await image.evaluate(
         (element) => element.ownerDocument.defaultView!.getComputedStyle(element).cursor,
@@ -1168,7 +1171,7 @@ describe('gallery browser behavior', () => {
     expect(await tallCard.locator('.overview-image').count()).toBe(0)
     expect(await mediaTextState(tallCard.locator('.media'))).toEqual({
       placeholderVisibility: 'visible',
-      visibleText: ['Original queued · 24×96 intrinsic pixels'],
+      visibleText: ['Preview not loaded yet · 24×96 pixels'],
       visibleTextIntersectingImage: 0,
     })
     await tallCard.locator('.media').click()
@@ -1196,7 +1199,7 @@ describe('gallery browser behavior', () => {
     })
     expect(await mediaTextState(noScriptTallCard.locator('.media'))).toEqual({
       placeholderVisibility: 'visible',
-      visibleText: ['Original available to download · 24×96 intrinsic pixels'],
+      visibleText: ['Original available to download · 24×96 pixels'],
       visibleTextIntersectingImage: 0,
     })
     expect(await noScriptTallCard.locator('a[data-original]').getAttribute('download')).toBe(
