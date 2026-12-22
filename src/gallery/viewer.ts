@@ -36,7 +36,7 @@ export const VIEWER_CSS = `
 .pair-swipe-labels { position: sticky; top: 0; left: 0; z-index: 2; }
 .pair-swipe-labels:not([hidden]) { display: flex; justify-content: space-between; }
 .pair-swipe-labels span { padding: 2px 6px; background: var(--panel); }
-.pair-divider { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.pair-divider { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px #000; forced-color-adjust: none; pointer-events: none; }
 .pair-layer-b { position: absolute; inset: 0; }
 .pair-error { margin: auto; }
 @media (max-width: 624px) { .pair-surface.side-by-side { flex-direction: column; } }
@@ -113,6 +113,18 @@ export const VIEWER_SCRIPT = `
     previousButton.hidden = nextButton.hidden = position.hidden = navigationHelp.hidden = true;
   };
   const pairStage = (pane) => pane.querySelector('.pair-stage');
+  // A label shows only while its side has visible width in the pane.
+  const updateSwipeLabels = () => {
+    if (pairMode !== 'swipe' || overlayPane.hidden) return;
+    const pane = overlayPane.getBoundingClientRect();
+    const stage = pairStage(overlayPane).getBoundingClientRect();
+    const left = Math.max(pane.left, stage.left);
+    const right = Math.min(pane.left + overlayPane.clientWidth, stage.right);
+    const split = stage.left + stage.width * Number(pairRange.value) / 100;
+    const [b, a] = swipeLabels.children;
+    b.style.visibility = Math.min(split, right) - left >= 1 ? '' : 'hidden';
+    a.style.visibility = right - Math.max(split, left) >= 1 ? '' : 'hidden';
+  };
   const pairSize = () => {
     if (viewerMode !== 'pair' || !pairSources || !dialog.open) return;
     const dimensions = pairSources.map((item) => ({ width: item.naturalWidth / dpr(), height: item.naturalHeight / dpr() }));
@@ -145,6 +157,7 @@ export const VIEWER_SCRIPT = `
     toggleButton.textContent = actual ? 'Fit to window' : 'Actual pixels';
     pairDetails.textContent = 'A ' + pairSources[0].naturalWidth + '×' + pairSources[0].naturalHeight + ' · B ' + pairSources[1].naturalWidth + '×' + pairSources[1].naturalHeight + (pairSources[0].naturalWidth !== pairSources[1].naturalWidth || pairSources[0].naturalHeight !== pairSources[1].naturalHeight ? ' · aligned at top left' : '');
     if (toggleWasHidden !== toggleButton.hidden) pairSize();
+    updateSwipeLabels();
   };
   const pairReveal = () => {
     pairPercent.textContent = pairRange.value + '%';
@@ -154,6 +167,7 @@ export const VIEWER_SCRIPT = `
     layer.style.clipPath = pairMode === 'swipe' ? 'inset(0 ' + (100 - Number(pairRange.value)) + '% 0 0)' : '';
     layer.style.opacity = pairMode === 'onion' ? String(Number(pairRange.value) / 100) : '1';
     pairDivider.style.left = pairRange.value + '%';
+    updateSwipeLabels();
   };
   const setPairMode = (mode) => {
     if (pairMode === 'swipe' || pairMode === 'onion') pairValues[pairMode] = pairRange.value;
@@ -174,6 +188,7 @@ export const VIEWER_SCRIPT = `
   };
   pairModes.forEach((button) => button.addEventListener('click', () => { if (viewerMode === 'pair' && pairSources) setPairMode(button.dataset.pairMode); }));
   pairRange.addEventListener('input', pairReveal);
+  overlayPane.addEventListener('scroll', updateSwipeLabels);
   pairPanes.forEach((pane) => pane.addEventListener('scroll', () => {
     if (viewerMode !== 'pair' || pairMode !== 'side') return;
     const echo = pairEcho.get(pane);

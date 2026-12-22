@@ -358,6 +358,13 @@ it('keeps pair geometry, panning, and overlay controls usable at desktop and nar
       expect(await labels.locator('span').allTextContents()).toEqual(['B', 'A'])
       expect(await labels.isVisible()).toBe(true)
       expect(await divider.isVisible()).toBe(true)
+      expect(
+        await divider.evaluate((line) =>
+          line.ownerDocument
+            .defaultView!.getComputedStyle(line)
+            .getPropertyValue('forced-color-adjust'),
+        ),
+      ).toBe('none')
       for (const value of ['50', '35']) {
         await page.locator('[data-pair-range]').fill(value)
         expect(await divider.getAttribute('style')).toContain(`left: ${value}%`)
@@ -398,6 +405,44 @@ it('keeps pair geometry, panning, and overlay controls usable at desktop and nar
       dimensions = await measure()
       expect(Math.abs(dimensions[0]!.y - dimensions[1]!.y)).toBeLessThanOrEqual(1)
       await page.locator('[data-pair-mode="swipe"]').click()
+      const shownLabels = () =>
+        labels.locator('span').evaluateAll((spans) =>
+          spans
+            .filter(
+              (span) =>
+                span.ownerDocument.defaultView!.getComputedStyle(span).visibility === 'visible',
+            )
+            .map((span) => span.textContent)
+            .join(),
+        )
+      const scrollOverlay = (left: number) =>
+        page.locator('.pair-overlay').evaluate((pane, x) => {
+          pane.scrollLeft = x
+        }, left)
+      for (const [value, shown] of [
+        ['0', 'A'],
+        ['100', 'B'],
+      ] as const) {
+        await page.locator('[data-pair-range]').fill(value)
+        expect(await shownLabels()).toBe(shown)
+      }
+      if (viewport.width === 390) {
+        await page.locator('[data-pair-range]').fill('50')
+        expect(await shownLabels()).toBe('B')
+        await scrollOverlay(400)
+        await expect.poll(shownLabels).toBe('B,A')
+        await scrollOverlay(1200)
+        await expect.poll(shownLabels).toBe('A')
+        await page.setViewportSize({ width: 1280, height: 900 })
+        await expect.poll(shownLabels).toBe('B,A')
+        await page.setViewportSize(viewport)
+        await expect.poll(shownLabels).toMatch(/^(A|B)$/)
+        await page.locator('[data-viewer-toggle]').click()
+        expect(await shownLabels()).toBe('B,A')
+        await page.locator('[data-viewer-toggle]').click()
+        await scrollOverlay(0)
+        await expect.poll(shownLabels).toBe('B')
+      }
       await page.locator('[data-pair-range]').fill('35')
       const overlay = page.locator('.pair-overlay .pair-stage')
       expect(
