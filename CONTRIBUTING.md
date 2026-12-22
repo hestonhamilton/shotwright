@@ -89,13 +89,19 @@ Two caveats, so this section is not making a promise the repo does not keep:
 ```sh
 pnpm install
 scripts/ci/verify.sh
+scripts/ci/smoke.sh
 ```
 
-That runs the whole lane: typecheck, lint, unit tests, the tarball leak gate, the
-dependency vulnerability gate, and the self-tests that prove those gates can
-fail. It is the same script CI runs — the wrappers differ only in setup.
+CI runs the same two scripts on every PR, each as its own check:
 
-It needs three things installed:
+- `verify`: typecheck, lint, unit tests (`test/unit`), the tarball leak gate, the
+  dependency vulnerability gate, and the self-tests that prove those gates can
+  fail.
+- `smoke`: the smoke tests (`test/smoke`), which capture the demo app through the
+  built CLI and install the packed tarball into scratch projects. The demo server
+  uses port 4173, so run one smoke suite at a time on a machine.
+
+They need three things installed:
 
 ```sh
 scripts/ci/install-gitleaks.sh "$HOME/.local/bin"      # pinned version

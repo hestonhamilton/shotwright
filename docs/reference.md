@@ -67,6 +67,8 @@ package.json (scripts)
 
 - Config, specs and scripts go in the package.
 - The workflow and skill go at the containing Git root.
+- The skill ends with a `shotwright-template` marker line. Keep it when you merge
+  a `SKILL.md.new`, so `init` stops proposing a template you already have.
 - Review the generated workflow's release tag before running it.
 
 ### Script conflicts
