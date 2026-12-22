@@ -617,12 +617,8 @@ it('filters final compare pairs and keeps native jump links usable', async () =>
     await noScript.close()
     const lenient = await browser.newPage()
     await lenient.goto(pathToFileURL(lenientFile).href)
-    expect(await lenient.locator('[data-compare-filter="gated"]').textContent()).toBe(
-      'Would gate 3',
-    )
-    await lenient.locator('[data-compare-filter="gated"]').click()
-    expect(await lenient.locator('article.pair.state-similar:visible').count()).toBe(0)
-    expect(await lenient.locator('article.pair:visible').count()).toBe(3)
+    expect(await lenient.locator('[data-compare-filter="gated"]').count()).toBe(0)
+    expect(await lenient.locator('article.pair.gated').count()).toBe(0)
     await lenient.close()
   } finally {
     await browser.close()
