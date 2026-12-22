@@ -5,9 +5,7 @@ the issue tracker this project uses. The tracked files here are bd's own
 config and git hooks; the issue database itself lives on a Dolt sql-server and
 is not in git.
 
-How this project uses bd — including what is deliberately different from bd's
-defaults — is documented in `CLAUDE.md` (section "Beads"). The two rules that
-matter most:
+The two rules that matter most (both also in `CLAUDE.md`):
 
 - **Never run `bd dolt push`.** The Dolt ref was removed from the git remote
   on purpose; see `docs/backup.md` for the backup that replaced it.
