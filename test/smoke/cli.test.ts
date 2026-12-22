@@ -418,17 +418,22 @@ function expectCompareGallery(): void {
     expect(html).toContain('aria-label="Compare filters"')
     expect(html).toContain('form-filled')
     expect(html).toContain('about-desktop')
-    // Each present side embeds its PNG once in the image; each diff embeds once.
+    // Each present side embeds its PNG once, except that byte-equal sides share one; each diff
+    // embeds once.
     const summary = JSON.parse(
       fs.readFileSync(comparePath.replace(/\.html$/, '.compare.json'), 'utf8'),
-    ) as { pairs: Array<{ kind: string; state: string; diff: string | null }> }
+    ) as { pairs: Array<{ kind: string; spec: string; name: string; diff: string | null }> }
     const shotPairs = summary.pairs.filter((pair) => pair.kind === 'shot')
     expect(shotPairs).toHaveLength(5)
-    const sides = shotPairs.reduce(
-      (total, pair) =>
-        total + (pair.state === 'added' ? 0 : 1) + (pair.state === 'removed' ? 0 : 1),
-      0,
-    )
+    // Counted from the files: the "identical" state means equal pixels, not equal bytes.
+    const sides = shotPairs.reduce((total, pair) => {
+      const images = [unfilteredRun, videoRun].flatMap(({ manifest, runDir }) =>
+        manifest.shots
+          .filter((entry) => entry.spec === pair.spec && entry.name === pair.name)
+          .map((entry) => fs.readFileSync(path.join(runDir, entry.file), 'base64')),
+      )
+      return total + new Set(images).size
+    }, 0)
     const diffs = shotPairs.filter((pair) => pair.diff !== null).length
     expect(occurrences(html, 'data:image/png;base64,')).toBe(sides + diffs)
     expect(Buffer.byteLength(html)).toBeLessThan(8_000_000)
