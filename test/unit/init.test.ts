@@ -6,6 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { parse } from 'yaml'
 
 const parserFailure = vi.hoisted(() => ({ enabled: false }))
 vi.mock('yaml', async (importOriginal) => {
@@ -1203,6 +1204,26 @@ function runWorkflowArgsEncoder(args: string[]): {
   return { status: result.status, stderr: result.stderr, outputFile }
 }
 
+function runWorkflowStep(
+  name: string,
+  env: Record<string, string>,
+  stubs: Record<string, string> = {},
+) {
+  const steps = parse(workflow).jobs.shots.steps as { name?: string; run?: string }[]
+  const script = steps.find((step) => step.name === name)?.run
+  if (!script) throw new Error(`step not found in workflow: ${name}`)
+  const bin = tempDir()
+  for (const [command, body] of Object.entries(stubs)) {
+    fs.writeFileSync(path.join(bin, command), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+  }
+  const result = spawnSync('bash', ['-c', script], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env },
+  })
+  if (result.error) throw result.error
+  return { status: result.status, output: result.stdout + result.stderr }
+}
+
 describe('consumer workflow contract', () => {
   it('exposes the consumer workflow inputs, including distinct artifact naming', () => {
     const block = workflow.split('    inputs:\n')[1]!.split('\n    secrets:')[0]!
@@ -1244,12 +1265,50 @@ describe('consumer workflow contract', () => {
     expect(workflow).toContain('runs-on: ${{ fromJSON(inputs.runs-on) }}')
     expect(workflow).toContain('working-directory: ${{ inputs.working-directory }}')
   })
+  it.each([
+    ['consumer', 'always', 0, ''],
+    ['self', 'never', 0, ''],
+    ['bogus', 'always', 1, "::error::unsupported shotwright mode 'bogus'"],
+    ['consumer', 'bogus', 1, "::error::unsupported shotwright upload policy 'bogus'"],
+  ])('checks mode %s and upload %s in the first step', (mode, upload, status, message) => {
+    const result = runWorkflowStep('Validate mode and upload policy', {
+      SHOTWRIGHT_MODE: mode,
+      UPLOAD_POLICY: upload,
+    })
+    expect(result.status).toBe(status)
+    expect(result.output).toContain(message)
+  })
+  it.each([
+    ['consumer', true],
+    ['self', false],
+  ])('in %s mode, an existing browser cache survives the install: %s', (mode, survives) => {
+    const home = tempDir()
+    const marker = path.join(home, '.cache/ms-playwright/marker')
+    fs.mkdirSync(path.dirname(marker), { recursive: true })
+    fs.writeFileSync(marker, '')
+    const result = runWorkflowStep(
+      'Install default Playwright Chromium',
+      { HOME: home, SHOTWRIGHT_MODE: mode, MANAGER: 'npm', INSTALL_DEPS: 'true' },
+      { npm: 'exit 0' },
+    )
+    expect(result.status).toBe(0)
+    expect(fs.existsSync(marker)).toBe(survives)
+  })
+  it('does not name one cause when the Chromium install fails twice', () => {
+    const result = runWorkflowStep(
+      'Install default Playwright Chromium',
+      { HOME: tempDir(), SHOTWRIGHT_MODE: 'consumer', MANAGER: 'npm', INSTALL_DEPS: 'true' },
+      { npm: 'echo download failed; exit 1', sudo: 'exit 0' },
+    )
+    expect(result.status).toBe(1)
+    expect(result.output).toContain('::error title=Playwright Chromium install failed twice::')
+  })
   it('validates the upload policy before setup and preserves reusable defaults', () => {
     expect(workflow).toMatch(
       / {6}upload:\n {8}description:.*always, on-failure, or never.*\n {8}type: string\n {8}default: always/,
     )
     expect(workflow).toMatch(/ {6}retention-days:\n(?:.|\n)*? {8}default: 7/)
-    expect(workflow.indexOf('- name: Validate upload policy')).toBeLessThan(
+    expect(workflow.indexOf('- name: Validate mode and upload policy')).toBeLessThan(
       workflow.indexOf('- uses: actions/checkout@'),
     )
     expect(workflow).toContain('UPLOAD_POLICY: ${{ inputs.upload }}')
@@ -1261,7 +1320,7 @@ describe('consumer workflow contract', () => {
   it('uploads eligible invocations with strict path handling and manifest-based summaries', () => {
     expect(workflow).toContain('id: shot')
     expect(workflow).toContain(
-      "if: ${{ !cancelled() && (inputs.upload == 'always' || (inputs.upload == 'on-failure' && steps.shot.outcome == 'failure')) }}",
+      "if: ${{ !cancelled() && steps.shot.outcome != 'skipped' && (inputs.upload == 'always' || (inputs.upload == 'on-failure' && steps.shot.outcome == 'failure')) }}",
     )
     expect(workflow).toContain(
       "if: ${{ !cancelled() && steps.resolve.outputs.run-dir != '' && (inputs.upload == 'always' || (inputs.upload == 'on-failure' && steps.shot.outcome == 'failure')) }}",
@@ -1297,7 +1356,6 @@ describe('consumer workflow contract', () => {
   it('parses playwright-args as a JSON array and rejects publication overrides without shell evaluation', () => {
     expect(workflow).toContain('JSON.parse(process.env.PLAYWRIGHT_ARGS_JSON)')
     expect(workflow).toContain('Array.isArray(args)')
-    expect(workflow).toContain('--trace|--reporter|--output')
     expect(workflow).toContain('mapfile -d \'\' -t args < "$args_file"')
     expect(workflow).not.toContain('eval ')
   })
@@ -1313,10 +1371,21 @@ describe('consumer workflow contract', () => {
     )
     expect(fs.existsSync(result.outputFile)).toBe(false)
   })
-  it('rejects a direct trace override in playwright-args at runtime', () => {
-    const result = runWorkflowArgsEncoder(['--trace'])
+  it.each([
+    [['--trace']],
+    [['--reporter=line']],
+    [['--output', 'x']],
+    [['--config=other.config.ts']],
+    [['--config', 'other.config.ts']],
+    [['-c', 'other.config.ts']],
+    [['-cother.config.ts']],
+    [['-xc', 'other.config.ts']],
+  ])('rejects the override %j in playwright-args at runtime', (args) => {
+    const result = runWorkflowArgsEncoder(args)
     expect(result.status).not.toBe(0)
-    expect(result.stderr).toContain('playwright-args cannot override trace, reporter or output')
+    expect(result.stderr).toContain(
+      'playwright-args cannot override config, trace, reporter or output',
+    )
     expect(fs.existsSync(result.outputFile)).toBe(false)
   })
   it('round-trips three safe playwright-args through the runtime NUL file', () => {
