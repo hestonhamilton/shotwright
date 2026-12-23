@@ -16,7 +16,7 @@ export const VIEWER_CSS = `
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .viewer-help { margin: 0; padding: 4px 14px; color: var(--muted); font-size: 12px; }
 .viewer-help.fitted .viewer-navigation-help { display: none; }
-.viewer-dialog [data-viewer-toggle]:disabled { cursor: default; opacity: .65; }
+.dialog-actions button:disabled { cursor: default; opacity: .65; }
 @media (pointer: coarse) { .viewer-navigation-help { display: none; } }
 .inspection-surface { display: flex; flex: 1 1 auto; min-height: 0; width: 100%; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; background: var(--panel-2); }
 .inspection-image { display: block; flex: none; max-width: none; max-height: none; margin: auto; outline: 1px solid var(--line); cursor: default; }
