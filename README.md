@@ -240,7 +240,8 @@ shotwright init     [--dry-run] [--package-manager npm|pnpm|yarn]
   per-pixel color threshold from 0 to 1 (default 0.1). `--strict` also gates
   unignored `similar` pairs. By default a completed comparison exits 0;
   `--fail-on-change` exits 1 when a gated pair remains. The terminal, HTML and
-  JSON report measured non-parity, ignored non-parity and gated counts separately.
+  JSON report measured and ignored non-parity counts separately, and the gated
+  count too (the HTML only under `--fail-on-change` or `--strict`).
 
   | Exit | Meaning |
   | ---- | ------- |
