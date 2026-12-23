@@ -30,10 +30,12 @@ a self-contained gallery, run comparison and an artifacts-only CI workflow.
 - **Public repo:** no host paths, personal data or private repo names in anything
   committed, including commit messages, PR text and Release notes.
 - **Never run `bd dolt push`** or raw `dolt` commands.
-- **No AI attribution on commits or PRs.** The commit hook blocks it; do not
-  work around it.
-- **CI runs on GitHub Actions.** Each lane is defined once in `scripts/ci/*.sh`;
-  a workflow wrapper only does setup.
+- **No AI attribution on commits or PRs.** The commit-msg hook checks
+  commit messages, not PR text, so check PR text yourself; do not work around
+  the hook.
+- **CI runs on GitHub Actions.** The verify, smoke and demo-shots capture
+  steps are defined in `scripts/ci/*.sh`; the pre-commit, release and version
+  jobs are defined in their workflow files.
 - Work in **R/P/I/V** phases. R/P docs are inputs, not gospel: settle a
   contradicting finding by experiment, else raise it at the point of deviation.
   A second defect of the same shape means stop patching and name the cause.

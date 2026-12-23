@@ -20,15 +20,17 @@ id=$(.agents/skills/codex-jobs/scripts/codex-job.sh dispatch --write "<prompt>")
 - The wrapper runs every companion call from the **primary checkout** (the
   sandbox's writable root is inherited from cwd, and per-worktree registries
   hide jobs), so it is safe to invoke from any worktree. Bead worktrees live
-  *inside* the primary checkout (`<repo>/<bead-id>/`), so a `--write` task can
-  edit them; `.git` stays read-only and the orchestrator commits.
-- **Two accounts at once:** a broker is per cwd and pins one account, so to
-  drain both accounts in parallel give the second lane its own cwd. Run the
-  wrapper with `CODEX_JOB_ROOT=<bead worktree> CODEX_HOME=~/.codex-accounts/tab`
-  on dispatch; that lane's writable root is just that worktree (its `.git` is
-  a pointer file, reads fine), and its `wait`/`status`/`result` calls need the
-  same `CODEX_JOB_ROOT`. The brief then names paths relative to the worktree.
-- Model and effort come from the config default (gpt-6-sol); pass `--model` /
+  *inside* the primary checkout (`worktrees/<bead-id>/`, gitignored), so a
+  `--write` task can edit them; `.git` stays read-only and the orchestrator
+  commits.
+- **Two accounts at once:** a broker is per cwd and pins one account, so give
+  each lane its own cwd: run the wrapper with `CODEX_JOB_ROOT=<bead worktree>
+  CODEX_HOME=<account home>` on dispatch. That lane's cwd is that worktree (its
+  `.git` is a pointer file, reads fine), and its
+  `wait`/`status`/`result` calls need the same `CODEX_JOB_ROOT`. The brief then
+  names paths relative to the worktree. The real account folders are in the
+  gitignored `local/codex-accounts.md` of the main checkout.
+- Model and effort come from the config default (gpt-6.1-terra); pass `--model` /
   `--effort` only when `/codex-dispatch` says the task calls for it.
 - Always `--write` for implementation, repair, and anything that must run
   `pnpm` or Playwright: read-only dispatches have no network and cannot
@@ -38,8 +40,8 @@ id=$(.agents/skills/codex-jobs/scripts/codex-job.sh dispatch --write "<prompt>")
 - The wrapper always backgrounds and prints the bare job id on stdout; the
   human-readable dispatch line goes to stderr.
 - Write prompts that survive having no conversation context: bead id, worktree
-  directory relative to the repo root, phase contract, acceptance criteria
-  verbatim, `file:line` demanded for every claim, "flag a wrong premise rather
+  directory relative to the cwd (the primary checkout, or `CODEX_JOB_ROOT`),
+  phase contract, acceptance criteria verbatim, `file:line` demanded for every claim, "flag a wrong premise rather
   than build on it", "no git commit / push / bd writes".
 - Every implement or repair brief ends with `pnpm run format` (Prettier is the
   repo's formatter; `pnpm run lint` fails on unformatted code, and delegates
@@ -55,8 +57,9 @@ id=$(.agents/skills/codex-jobs/scripts/codex-job.sh dispatch --write "<prompt>")
 
 - `wait` loops the companion's `--wait` (cheap block) but trusts only
   `status --json`'s `job.status` — `--wait` exits 0 on timeout as well as
-  completion and can return spuriously mid-run. Anything other than
-  `completed` exits nonzero.
+  completion and can return spuriously mid-run. A job that ends any other way
+  than `completed` exits 1. Exit 6 means the status could not be read five times
+  in a row; it says nothing about the job, so check that before redispatching.
 - **Watchers do not survive `/compact` or session restarts.** On every resume,
   first run `codex-job.sh status <id> --json` for every in-flight job before
   waiting on anything — assume armed watchers are gone.
@@ -79,7 +82,8 @@ id=$(.agents/skills/codex-jobs/scripts/codex-job.sh dispatch --write "<prompt>")
 
 ## Maintenance
 
-`codex-job.sh selftest` verifies companion resolution and the status parser.
+`codex-job.sh selftest` verifies companion resolution, the status parser and
+`wait` against a stub (about 20 seconds, no Codex job).
 Run it after any plugin update, and test any change to the parser standalone
 before relying on it — a silently broken watcher is indistinguishable from a
 still-running job.
