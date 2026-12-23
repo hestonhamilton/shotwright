@@ -30,10 +30,15 @@ export const VIEWER_CSS = `
 .pair-surface { display: flex; flex: 1 1 auto; min-height: 0; width: 100%; gap: 8px; padding: 8px; box-sizing: border-box; background: var(--panel-2); }
 .pair-pane { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; background: var(--panel); }
 .pair-pane-label { position: sticky; top: 0; left: 0; z-index: 2; display: block; width: max-content; padding: 2px 6px; background: var(--panel); }
-.pair-stage { position: relative; flex: none; background-color: #aaa; background-image: linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%); background-size: 16px 16px; background-position: 0 0,0 8px,8px -8px,-8px 0; }
+.pair-stage { position: relative; flex: none; }
+.pair-stage, .pair-layer-b.swipe { background-color: #aaa; background-image: linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%); background-size: 16px 16px; background-position: 0 0,0 8px,8px -8px,-8px 0; }
 .pair-stage img { position: absolute; top: 0; left: 0; max-width: none; max-height: none; }
 .pair-overlay { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; }
-.pair-overlay .pair-stage { margin: auto; }
+.pair-overlay .pair-stage { margin: auto; overflow: clip; }
+.pair-swipe-labels { position: sticky; top: 0; left: 0; z-index: 2; }
+.pair-swipe-labels:not([hidden]) { display: flex; justify-content: space-between; }
+.pair-swipe-labels span { padding: 2px 6px; background: var(--panel); }
+.pair-divider { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px #000; forced-color-adjust: none; pointer-events: none; }
 .pair-layer-b { position: absolute; inset: 0; }
 .pair-error { margin: auto; }
 @media (max-width: 624px) { .pair-surface.side-by-side { flex-direction: column; } }
@@ -45,7 +50,7 @@ export const VIEWER_DIALOG = `<dialog class="viewer-dialog" id="inspection-dialo
   <div class="pair-controls" hidden><button class="action" type="button" data-pair-mode="side" aria-pressed="true" disabled>Side by side</button><button class="action" type="button" data-pair-mode="swipe" aria-pressed="false" disabled>Swipe</button><button class="action" type="button" data-pair-mode="onion" aria-pressed="false" disabled>Onion skin</button><label data-pair-range-wrap hidden><span data-pair-range-label>Swipe</span><input data-pair-range type="range" min="0" max="100" value="50" disabled aria-label="Swipe reveal"><output data-pair-percent>50%</output></label></div>
   <div class="pair-details" hidden></div>
   <div class="inspection-surface" tabindex="0"></div>
-  <div class="pair-surface side-by-side" hidden><div class="pair-pane" data-pair-pane="a"><span class="pair-pane-label">A</span><div class="pair-stage"><img alt="A screenshot"></div></div><div class="pair-pane" data-pair-pane="b"><span class="pair-pane-label">B</span><div class="pair-stage"><img alt="B screenshot"></div></div><div class="pair-pane pair-overlay" hidden><div class="pair-stage"><img alt="A screenshot"><div class="pair-layer-b"><img alt="B screenshot"></div></div></div><p class="pair-error" hidden>Comparison images unavailable.</p></div>
+  <div class="pair-surface side-by-side" hidden><div class="pair-pane" data-pair-pane="a"><span class="pair-pane-label">A</span><div class="pair-stage"><img alt="A screenshot"></div></div><div class="pair-pane" data-pair-pane="b"><span class="pair-pane-label">B</span><div class="pair-stage"><img alt="B screenshot"></div></div><div class="pair-pane pair-overlay" hidden><div class="pair-swipe-labels" hidden><span>B</span><span>A</span></div><div class="pair-stage"><img alt="A screenshot"><div class="pair-layer-b"><img alt="B screenshot"></div><div class="pair-divider" aria-hidden="true" hidden></div></div></div><p class="pair-error" hidden>Comparison images unavailable.</p></div>
 </dialog>`
 
 export const VIEWER_SCRIPT = `
@@ -71,6 +76,8 @@ export const VIEWER_SCRIPT = `
   const pairModes = Array.from(dialog.querySelectorAll('[data-pair-mode]'));
   const pairPanes = Array.from(dialog.querySelectorAll('[data-pair-pane]'));
   const overlayPane = dialog.querySelector('.pair-overlay');
+  const swipeLabels = dialog.querySelector('.pair-swipe-labels');
+  const pairDivider = dialog.querySelector('.pair-divider');
   const pairError = dialog.querySelector('.pair-error');
   const pairImages = Array.from(pairSurface.querySelectorAll('img'));
   let viewerMode = 'closed';
@@ -114,6 +121,18 @@ export const VIEWER_SCRIPT = `
     zoomHelp.textContent = fittedText || zoomHelpText;
   };
   const pairStage = (pane) => pane.querySelector('.pair-stage');
+  // A label shows only while its side has visible width in the pane.
+  const updateSwipeLabels = () => {
+    if (pairMode !== 'swipe' || overlayPane.hidden) return;
+    const pane = overlayPane.getBoundingClientRect();
+    const stage = pairStage(overlayPane).getBoundingClientRect();
+    const left = Math.max(pane.left, stage.left);
+    const right = Math.min(pane.left + overlayPane.clientWidth, stage.right);
+    const split = stage.left + stage.width * Number(pairRange.value) / 100;
+    const [b, a] = swipeLabels.children;
+    b.style.visibility = Math.min(split, right) - left >= 1 ? '' : 'hidden';
+    a.style.visibility = right - Math.max(split, left) >= 1 ? '' : 'hidden';
+  };
   const pairSize = () => {
     if (viewerMode !== 'pair' || !pairSources || !dialog.open) return;
     toggleButton.hidden = false;
@@ -124,7 +143,7 @@ export const VIEWER_SCRIPT = `
     const stageHeight = Math.max(...dimensions.map((item) => item.height));
     const measure = () => pairMode === 'side'
       ? Math.min(1, ...pairPanes.flatMap((pane, index) => [pane.clientWidth / dimensions[index].width, (pane.clientHeight - pairStage(pane).offsetTop) / dimensions[index].height]))
-      : Math.min(1, overlayPane.clientWidth / stageWidth, overlayPane.clientHeight / stageHeight);
+      : Math.min(1, overlayPane.clientWidth / stageWidth, (overlayPane.clientHeight - pairStage(overlayPane).offsetTop) / stageHeight);
     let fit = measure();
     if (fit < 1) { pairDetails.textContent = details; fit = measure(); }
     const scale = actual ? 1 : Math.max(0, fit);
@@ -145,12 +164,17 @@ export const VIEWER_SCRIPT = `
     });
     toggleButton.disabled = fit >= 1;
     toggleButton.textContent = actual && fit < 1 ? 'Fit to window' : 'Actual pixels';
+    updateSwipeLabels();
   };
   const pairReveal = () => {
     pairPercent.textContent = pairRange.value + '%';
     const layer = overlayPane.querySelector('.pair-layer-b');
+    // Opaque in swipe, so A never shows through on B's side where B is smaller.
+    layer.classList.toggle('swipe', pairMode === 'swipe');
     layer.style.clipPath = pairMode === 'swipe' ? 'inset(0 ' + (100 - Number(pairRange.value)) + '% 0 0)' : '';
     layer.style.opacity = pairMode === 'onion' ? String(Number(pairRange.value) / 100) : '1';
+    pairDivider.style.left = pairRange.value + '%';
+    updateSwipeLabels();
   };
   const setPairMode = (mode) => {
     if (pairMode === 'swipe' || pairMode === 'onion') pairValues[pairMode] = pairRange.value;
@@ -159,6 +183,7 @@ export const VIEWER_SCRIPT = `
     pairSurface.classList.toggle('side-by-side', mode === 'side');
     pairPanes.forEach((pane) => { pane.hidden = mode !== 'side'; pane.scrollLeft = pane.scrollTop = 0; });
     overlayPane.hidden = mode === 'side';
+    swipeLabels.hidden = pairDivider.hidden = mode !== 'swipe';
     overlayPane.scrollLeft = overlayPane.scrollTop = 0;
     pairRangeWrap.hidden = mode === 'side';
     pairRangeLabel.textContent = mode === 'swipe' ? 'Swipe' : 'Onion skin';
@@ -170,6 +195,7 @@ export const VIEWER_SCRIPT = `
   };
   pairModes.forEach((button) => button.addEventListener('click', () => { if (viewerMode === 'pair' && pairSources) setPairMode(button.dataset.pairMode); }));
   pairRange.addEventListener('input', pairReveal);
+  overlayPane.addEventListener('scroll', updateSwipeLabels);
   pairPanes.forEach((pane) => pane.addEventListener('scroll', () => {
     if (viewerMode !== 'pair' || pairMode !== 'side') return;
     const echo = pairEcho.get(pane);

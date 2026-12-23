@@ -348,6 +348,47 @@ it('keeps pair geometry, panning, and overlay controls usable at desktop and nar
       ).toBeLessThan(0.01)
       if (viewport.width === 390)
         expect(dimensions[0]!.pane.bottom).toBeLessThan(dimensions[1]!.pane.top)
+      const labels = page.locator('.pair-swipe-labels')
+      const divider = page.locator('.pair-divider')
+      const dividerAt = () =>
+        divider.evaluate((element) => {
+          const line = element.getBoundingClientRect()
+          const stage = element.parentElement!.getBoundingClientRect()
+          return (
+            line.left +
+            line.width / 2 -
+            stage.left -
+            (stage.width *
+              Number.parseFloat((element as unknown as { style: { left: string } }).style.left)) /
+              100
+          )
+        })
+      await page.locator('[data-pair-mode="swipe"]').click()
+      expect(await labels.locator('span').allTextContents()).toEqual(['B', 'A'])
+      expect(await labels.isVisible()).toBe(true)
+      expect(await divider.isVisible()).toBe(true)
+      expect(
+        await divider.evaluate((line) =>
+          line.ownerDocument
+            .defaultView!.getComputedStyle(line)
+            .getPropertyValue('forced-color-adjust'),
+        ),
+      ).toBe('none')
+      for (const value of ['50', '35']) {
+        await page.locator('[data-pair-range]').fill(value)
+        expect(await divider.getAttribute('style')).toContain(`left: ${value}%`)
+        expect(Math.abs(await dividerAt())).toBeLessThanOrEqual(1)
+      }
+      expect(
+        await page
+          .locator('.pair-overlay')
+          .evaluate((pane) => pane.scrollHeight - pane.clientHeight),
+      ).toBeLessThanOrEqual(0)
+      for (const mode of ['onion', 'side']) {
+        await page.locator(`[data-pair-mode="${mode}"]`).click()
+        expect(await labels.isHidden()).toBe(true)
+        expect(await divider.isHidden()).toBe(true)
+      }
       await page.locator('[data-viewer-toggle]').click()
       dimensions = await measure()
       expect(dimensions[0]!.image.width).toBeCloseTo(1200, 0)
@@ -373,6 +414,44 @@ it('keeps pair geometry, panning, and overlay controls usable at desktop and nar
       dimensions = await measure()
       expect(Math.abs(dimensions[0]!.y - dimensions[1]!.y)).toBeLessThanOrEqual(1)
       await page.locator('[data-pair-mode="swipe"]').click()
+      const shownLabels = () =>
+        labels.locator('span').evaluateAll((spans) =>
+          spans
+            .filter(
+              (span) =>
+                span.ownerDocument.defaultView!.getComputedStyle(span).visibility === 'visible',
+            )
+            .map((span) => span.textContent)
+            .join(),
+        )
+      const scrollOverlay = (left: number) =>
+        page.locator('.pair-overlay').evaluate((pane, x) => {
+          pane.scrollLeft = x
+        }, left)
+      for (const [value, shown] of [
+        ['0', 'A'],
+        ['100', 'B'],
+      ] as const) {
+        await page.locator('[data-pair-range]').fill(value)
+        expect(await shownLabels()).toBe(shown)
+      }
+      if (viewport.width === 390) {
+        await page.locator('[data-pair-range]').fill('50')
+        expect(await shownLabels()).toBe('B')
+        await scrollOverlay(400)
+        await expect.poll(shownLabels).toBe('B,A')
+        await scrollOverlay(1200)
+        await expect.poll(shownLabels).toBe('A')
+        await page.setViewportSize({ width: 1280, height: 900 })
+        await expect.poll(shownLabels).toBe('B,A')
+        await page.setViewportSize(viewport)
+        await expect.poll(shownLabels).toMatch(/^(A|B)$/)
+        await page.locator('[data-viewer-toggle]').click()
+        expect(await shownLabels()).toBe('B,A')
+        await page.locator('[data-viewer-toggle]').click()
+        await scrollOverlay(0)
+        await expect.poll(shownLabels).toBe('B')
+      }
       await page.locator('[data-pair-range]').fill('35')
       const overlay = page.locator('.pair-overlay .pair-stage')
       expect(
@@ -401,6 +480,16 @@ it('keeps pair geometry, panning, and overlay controls usable at desktop and nar
       expect(await page.locator('[data-pair-range]').inputValue()).toBe('0')
       await page.keyboard.press('End')
       expect(await page.locator('[data-pair-range]').inputValue()).toBe('100')
+      if (viewport.width === 1280) {
+        // Fully on B: where B has no pixels the grey checker shows, never A.
+        const box = (await overlay.boundingBox())!
+        const point = await page.screenshot({
+          clip: { x: box.x + box.width * 0.9, y: box.y + box.height * 0.1, width: 1, height: 1 },
+        })
+        const [red, green, blue] = PNG.sync.read(point).data
+        expect(green).toBe(red)
+        expect(blue).toBe(red)
+      }
       await page.locator('[data-pair-mode="onion"]').click()
       await page.locator('[data-pair-range]').fill('35')
       expect(
@@ -626,12 +715,9 @@ it('filters final compare pairs and keeps native jump links usable', async () =>
     await noScript.close()
     const lenient = await browser.newPage()
     await lenient.goto(pathToFileURL(lenientFile).href)
-    expect(await lenient.locator('[data-compare-filter="gated"]').textContent()).toBe(
-      'Would gate 3',
-    )
-    await lenient.locator('[data-compare-filter="gated"]').click()
-    expect(await lenient.locator('article.pair.state-similar:visible').count()).toBe(0)
-    expect(await lenient.locator('article.pair:visible').count()).toBe(3)
+    expect(await lenient.locator('[data-compare-filter="gated"]').count()).toBe(0)
+    expect(await lenient.locator('article.pair.gated').count()).toBe(0)
+    expect(await lenient.locator('main').textContent()).not.toMatch(/\bgated?\b/i)
     await lenient.close()
   } finally {
     await browser.close()

@@ -201,9 +201,7 @@ it('marks a disappeared original unreadable in the final JSON, HTML, counts and 
     nonParity: 1,
     failOnChange: false,
   })
-  expect(html).toContain(
-    'Gate: measured non-parity 1 · ignored non-parity 0 · pairs that would count toward the gate 1',
-  )
+  expect(html).toContain('Non-parity: measured 1 · ignored 0 · fail-on-change off')
   expect(summary).toMatchObject({
     counts: { identical: 1, unreadable: 1 },
     gate: { measuredNonParity: 1, ignoredNonParity: 0, nonParity: 1, failOnChange: false },
@@ -215,7 +213,7 @@ it('marks a disappeared original unreadable in the final JSON, HTML, counts and 
   expect(html).toContain(
     'data-compare-filter="unreadable" aria-pressed="false" disabled>Unreadable 1</button>',
   )
-  expect(html).toContain('1 pair would count toward the gate')
+  expect(html).toContain('<p class="compare-summary">Unreadable 1 · Identical 1</p>')
   expect(
     [...html.matchAll(/<li data-compare-jump><a href="#(pair-\d+)">([^<]+)<\/a><\/li>/g)].map(
       (match) => [match[1], match[2]],
