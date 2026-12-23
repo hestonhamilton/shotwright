@@ -52,7 +52,8 @@ h1 { margin: 0; overflow-wrap: anywhere; font-size: clamp(22px, 4vw, 34px); line
 }
 .run-facts-disclosure { margin-top: 10px; }
 .run-facts-disclosure summary { min-height: 44px; }
-.runfacts div { min-width: 0; padding: 10px; border-left: 2px solid var(--line); }
+.runfacts > div { min-width: 0; padding: 10px; border-left: 2px solid var(--line); }
+.runfacts dd > div + div { margin-top: 8px; }
 dt { color: var(--muted); font-size: 12px; }
 dd { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 650; }
 .controls {
@@ -159,10 +160,10 @@ footer .source { margin: 8px 0 0; font-size: .9em; overflow-wrap: anywhere; }
   .run-facts-disclosure { margin-top: 4px; }
   .runfacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin: 6px 0; padding: 8px; }
-  .controls label { grid-column: 1 / -1; }
-  .result-count { align-self: center; margin: 0; font-size: 12px; white-space: nowrap; }
+  .controls label { grid-area: 1 / 1 / auto / -1; }
+  .result-count { grid-area: 1 / 1 / auto / -1; justify-self: end; align-self: start; margin: 0; font-size: 12px; white-space: nowrap; }
   .controls .keyboard { display: none; }
-  .chips { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; padding-bottom: 2px; }
+  .chips { grid-column: 1 / -1; flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; padding-bottom: 2px; }
   .chip { flex: 0 0 auto; }
   .cards { grid-template-columns: minmax(0, 1fr); padding: 6px; }
   .card:last-child:nth-child(odd) { grid-column: auto; }
@@ -271,7 +272,7 @@ export const GALLERY_SCRIPT = `
   search.addEventListener('input', apply);
   search.disabled = false;
   document.querySelectorAll('.placeholder-copy').forEach((copy) => {
-    copy.textContent = copy.textContent.replace('Original available to download', 'Original queued');
+    copy.textContent = copy.textContent.replace('Original available to download', 'Preview not loaded yet');
   });
   document.querySelectorAll('[data-filter]').forEach((button) => {
     button.addEventListener('click', () => {
