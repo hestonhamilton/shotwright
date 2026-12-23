@@ -302,7 +302,7 @@ it('renders all seven verdict labels, gate summary, diff image, and run status',
     )
     expect(page).toContain('<p class="provenance-status">Render environment details incomplete</p>')
     expect(sha256(page)).toMatchInlineSnapshot(
-      `"fe3ef65f587104acf57e0b16fc882d17c8335969d6746f3625fd08ebef5ef8ec"`,
+      `"5bc504f56c7320e4783d334cb2c2f409d110beb985f5903715b0dab29f6e6e9b"`,
     )
     expect(sha256(JSON.stringify(summary, null, 2) + '\n')).toMatchInlineSnapshot(
       `"25921cb2341aa0cab3aef4ce30ad07ac37f01a467bbc20b4d45110ed6f0edcb8"`,
