@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Sanctioned wrapper for the Codex companion CLI. Contract and rationale: the
-# SKILL.md one directory up. Never hand-roll dispatch or polling — every ad-hoc
+# Sanctioned wrapper for read-only jobs on the Codex companion CLI. Contract and
+# rationale: the SKILL.md one directory up. Never hand-roll dispatch or polling — every ad-hoc
 # variant of this loop has already failed at least once.
 set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
 usage:
-  codex-job.sh dispatch [task flags] "<prompt>"   # background dispatch; prints job id on stdout
+  codex-job.sh dispatch [task flags] "<prompt>"   # read-only background dispatch; prints job id on stdout
   codex-job.sh wait <job-id>                      # block until terminal; exit 0 iff completed, 6 if status is unreadable
   codex-job.sh status [<job-id>] [--json]         # passthrough to companion status
   codex-job.sh result <job-id>                    # passthrough to companion result
-  codex-job.sh selftest                           # verify companion resolution, status parser and wait
+  codex-job.sh selftest                           # verify companion resolution, status parser, --write refusal and wait
 EOF
   exit 2
 }
@@ -23,19 +23,8 @@ companion_path() {
 }
 
 repo_root() {
-  # The job registry is keyed by cwd and the sandbox's writable root is
-  # inherited from it, so every companion call runs from the primary repo root
-  # — this makes wait/status/result work from any worktree.
-  #
-  # CODEX_JOB_ROOT overrides that: set it to a bead worktree to run a SEPARATE
-  # broker (and so a separate account, via CODEX_HOME) whose writable root is
-  # just that worktree. The registry is then per worktree, so wait/status/result
-  # for that job need the same CODEX_JOB_ROOT.
-  if [ -n "${CODEX_JOB_ROOT:-}" ]; then
-    [ -d "$CODEX_JOB_ROOT" ] || { echo "codex-job.sh: CODEX_JOB_ROOT is not a directory: $CODEX_JOB_ROOT" >&2; exit 5; }
-    printf '%s\n' "$CODEX_JOB_ROOT"
-    return
-  fi
+  # The job registry is keyed by cwd, so every companion call runs from the
+  # primary repo root: wait/status/result then work from any worktree.
   dirname "$(git rev-parse --path-format=absolute --git-common-dir)"
 }
 
@@ -44,7 +33,7 @@ companion() {
   p=$(companion_path)
   [ -n "$p" ] || { echo "codex-job.sh: codex-companion.mjs not found" >&2; exit 3; }
   local root
-  root=$(repo_root) || exit $?
+  root=$(repo_root)
   (cd "$root" && node "$p" "$@")
 }
 
@@ -62,6 +51,11 @@ case "$cmd" in
   dispatch)
     shift
     [ $# -ge 1 ] || usage
+    for arg in "$@"; do
+      case "$arg" in
+        --write | --write=*) echo "codex-job.sh: write jobs do not go through the companion; run: codex-acct run-next --write -- -C <worktree> - < brief.md" >&2; exit 7 ;;
+      esac
+    done
     out=$(companion task --background "$@")
     echo "$out" >&2
     id=$(grep -oE '(task|review|adv)-[a-z0-9]+-[a-z0-9]+' <<<"$out" | head -1)
@@ -114,6 +108,9 @@ case "$cmd" in
     stub="$tmp/.claude/plugins/cache/openai-codex/codex/0/scripts"
     mkdir -p "$stub"
     echo 'const s = process.env.STUB; if (!s) process.exit(1); console.log(JSON.stringify({ job: { status: s } }))' >"$stub/codex-companion.mjs"
+    rc=0
+    HOME=$tmp STUB=completed bash "$0" dispatch --write x >/dev/null 2>&1 || rc=$?
+    [ "$rc" = 7 ] || { echo "FAIL: dispatch --write exited $rc, not refused"; exit 1; }
     for want in completed:0 failed:1 :6; do
       rc=0
       HOME=$tmp STUB=${want%:*} timeout 60 bash "$0" wait stub >/dev/null 2>&1 || rc=$?
