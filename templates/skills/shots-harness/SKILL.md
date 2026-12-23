@@ -71,7 +71,9 @@ pnpm shots:gallery --lan
 ```
 
 Loopback serving is the default. `--lan` exposes the captures to anyone on the
-network until the server stops, so use it deliberately.
+network until the server stops, so use it deliberately. Trace downloads on a
+non-loopback bind require `--include-traces`; without it they are withheld.
+Traces can carry cookies and storage, so add it only when the reviewer needs them.
 
 `gallery.html` embeds the original screenshot bytes, so that one file is the
 complete screenshot review artifact. Video and trace files stay beside it in the
