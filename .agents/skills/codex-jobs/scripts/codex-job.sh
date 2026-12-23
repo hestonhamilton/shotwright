@@ -8,10 +8,10 @@ usage() {
   cat >&2 <<'EOF'
 usage:
   codex-job.sh dispatch [task flags] "<prompt>"   # background dispatch; prints job id on stdout
-  codex-job.sh wait <job-id>                      # block until terminal; exit 0 iff completed
+  codex-job.sh wait <job-id>                      # block until terminal; exit 0 iff completed, 6 if status is unreadable
   codex-job.sh status [<job-id>] [--json]         # passthrough to companion status
   codex-job.sh result <job-id>                    # passthrough to companion result
-  codex-job.sh selftest                           # verify companion resolution + status parser
+  codex-job.sh selftest                           # verify companion resolution, status parser and wait
 EOF
   exit 2
 }
@@ -70,13 +70,23 @@ case "$cmd" in
     ;;
   wait)
     id=${2:-}; [ -n "$id" ] || usage
+    unread=0
     while :; do
       # --wait exits 0 on timeout AND completion, and can return spuriously
       # mid-run; it is only a cheap block. job.status is the authority.
       companion status "$id" --wait --timeout-ms 590000 >/dev/null 2>&1 || true
       s=$(job_status "$id")
       case "$s" in
-        running|pending|unknown) sleep 5 ;;
+        queued|running) unread=0; sleep 5 ;;
+        unknown)
+          unread=$((unread + 1))
+          if [ "$unread" -ge 5 ]; then
+            echo "codex-job.sh: $id: status unreadable $unread times in a row; the job may still be running. The companion says:" >&2
+            companion status "$id" --json >&2 || true
+            exit 6
+          fi
+          sleep 5
+          ;;
         completed) echo "$id: completed"; exit 0 ;;
         *) echo "$id: $s"; exit 1 ;;
       esac
@@ -98,6 +108,17 @@ case "$cmd" in
     [ "$got" = "completed" ] || { echo "FAIL: parser returned '$got'"; exit 1; }
     got=$(printf 'not json' | parse_status 2>/dev/null || echo unknown)
     [ "$got" = "unknown" ] || { echo "FAIL: bad-input path returned '$got'"; exit 1; }
+    # `wait` against a stub companion: it must give up on an unreadable status.
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    stub="$tmp/.claude/plugins/cache/openai-codex/codex/0/scripts"
+    mkdir -p "$stub"
+    echo 'const s = process.env.STUB; if (!s) process.exit(1); console.log(JSON.stringify({ job: { status: s } }))' >"$stub/codex-companion.mjs"
+    for want in completed:0 failed:1 :6; do
+      rc=0
+      HOME=$tmp STUB=${want%:*} timeout 60 bash "$0" wait stub >/dev/null 2>&1 || rc=$?
+      [ "$rc" = "${want#*:}" ] || { echo "FAIL: wait on status '${want%:*}' exited $rc"; exit 1; }
+    done
     echo "selftest: OK"
     ;;
   *)
