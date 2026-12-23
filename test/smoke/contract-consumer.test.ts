@@ -160,6 +160,25 @@ describe('real Playwright contract consumer', () => {
     expect(html).toContain(`<dt>Traces recorded</dt><dd>${recorded ? 'Yes' : 'No'}</dd>`)
     expect(html.includes('Download trace')).toBe(recorded)
   })
+  it('links each shot only to the video that recorded its own page', () => {
+    const result = run(['--video', '--grep', 'video per page'])
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+    const { dir, manifest } = newest()
+    const video = (name: string) => manifest.shots.find((entry) => entry.name === name)!.video
+    const fixturePage = video('video-fixture-page')
+    const secondPage = video('video-second-page')
+    expect(fixturePage).toMatch(/\.webm$/)
+    expect(secondPage).toMatch(/\.webm$/)
+    expect(secondPage).not.toBe(fixturePage)
+    const bytes = (file: string | null) => fs.readFileSync(path.join(dir, file!))
+    expect(bytes(fixturePage).equals(bytes(secondPage))).toBe(false)
+    expect(video('video-new-context')).toBeNull()
+    for (const file of ['manifest.json', 'gallery.html']) {
+      const published = fs.readFileSync(path.join(dir, file), 'utf8')
+      expect(published).not.toContain('.playwright-artifacts')
+      expect(published).not.toContain(dir)
+    }
+  }, 120_000)
   it('rejects same-spec duplicate even when separate tests captured it', () => {
     const previous = fs.readlinkSync(path.join(out, 'latest'))
     const result = run(['--grep', 'duplicate'])
