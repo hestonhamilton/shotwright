@@ -352,7 +352,8 @@ is not in v1.
 #### Gate and exit codes
 
 By default a completed comparison exits 0. The terminal, HTML and JSON report
-measured non-parity, ignored non-parity and gated counts separately.
+measured and ignored non-parity counts separately, and the gated count too (the
+HTML only under `--fail-on-change` or `--strict`).
 
 | Exit | Meaning |
 | ---- | ------- |
