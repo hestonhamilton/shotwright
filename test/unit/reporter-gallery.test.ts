@@ -281,6 +281,89 @@ describe('ShotwrightReporter gallery publication', () => {
     expect(fs.readlinkSync(path.join(outputDir, 'latest'))).toBe(prior.runId)
   })
 
+  it('links final-attempt shots to their own recording and survives a matching error', async () => {
+    const { runDir } = createRunDir(tmpDir())
+    vi.stubEnv('SHOTWRIGHT_RUN_DIR', runDir)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const recordings = tmpDir()
+    const recording = (name: string, bytes: string) => {
+      const file = path.join(recordings, name)
+      fs.writeFileSync(file, bytes)
+      return file
+    }
+    const capture = (testId: string, name: string, retry: number, videoSource: string) => {
+      const file = `shots/home/${name}.png`
+      fs.mkdirSync(path.join(runDir, 'shots/home'), { recursive: true })
+      fs.writeFileSync(path.join(runDir, file), makePng(10, 10))
+      writeSidecar(runDir, {
+        kind: 'shot',
+        checked: false,
+        retry,
+        name,
+        spec: 'home.shots.ts',
+        file,
+        viewport: null,
+        deviceScaleFactor: 1,
+        fullPage: true,
+        capturedAt: '2026-07-29T00:00:00.000Z',
+        durationMs: 1,
+        testId,
+        videoSource,
+      })
+    }
+    const reporter = new ShotwrightReporter()
+    reporter.onBegin({ version: '1.62.0' } as FullConfig)
+    const end = (id: string, retry: number, videos: string[]) =>
+      reporter.onTestEnd(
+        {
+          id,
+          title: id,
+          location: { file: 'shots/home.shots.ts' },
+          parent: { project: () => ({ testDir: 'shots', name: 'shots' }) },
+        } as never,
+        {
+          status: 'passed',
+          retry,
+          duration: 1,
+          attachments: videos.map((file) => ({
+            name: 'video',
+            contentType: 'video/webm',
+            path: file,
+          })),
+        } as never,
+      )
+    const old = recording('old-source', 'old')
+    const first = recording('first-source', 'one')
+    const second = recording('second-source', 'two')
+    capture('pages', 'stale', 0, old)
+    end('pages', 0, [recording('old.webm', 'old')])
+    capture('pages', 'first', 1, first)
+    capture('pages', 'second', 1, second)
+    capture('pages', 'gone', 1, path.join(recordings, 'missing-source'))
+    // Same size, other order: only the bytes can tell the recordings apart.
+    end('pages', 1, [recording('a.webm', 'two'), recording('b.webm', 'one')])
+    for (const source of [old, first, second]) fs.rmSync(source)
+
+    capture('broken', 'unmatched', 0, recording('third-source', 'three'))
+    const malformed = path.join(runDir, '.sidecar/malformed.json')
+    fs.writeFileSync(malformed, '{')
+    end('broken', 0, [recording('c.webm', 'three')])
+    fs.rmSync(malformed)
+
+    await reporter.onEnd({ status: 'passed' } as FullResult)
+    const manifest = JSON.parse(fs.readFileSync(path.join(runDir, 'manifest.json'), 'utf8')) as {
+      shots: { name: string; video: string | null }[]
+    }
+    const linked = Object.fromEntries(
+      manifest.shots.map(({ name, video }) => [
+        name,
+        video && fs.readFileSync(path.join(runDir, video), 'utf8'),
+      ]),
+    )
+    expect(linked).toEqual({ first: 'one', second: 'two', gone: null, unmatched: null })
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('video matching failed'))
+  })
+
   it('evidence copy failure records publication failure and does not flip latest', async () => {
     const outputDir = tmpDir(),
       prior = createRunDir(outputDir),
