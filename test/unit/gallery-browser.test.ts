@@ -557,7 +557,58 @@ describe('gallery browser behavior', () => {
     }
   })
 
-  it('gives phone filter chips a full-width scrolling row with the counter below it', async () => {
+  it('keeps the first screenshot in the phone view with a mixed run line and a video', async () => {
+    const runDir = path.join(root, 'mixed-run')
+    const shot = makeShot({
+      spec: 'home.shots.ts',
+      file: 'shots/home.png',
+      video: 'videos/home.webm',
+    })
+    const statuses = [
+      ...Array.from({ length: 40 }, () => 'passed' as const),
+      'failed' as const,
+      ...Array.from({ length: 2 }, () => 'timedOut' as const),
+      ...Array.from({ length: 3 }, () => 'skipped' as const),
+    ]
+    const manifest = makeManifest({ runId: 'mixed-run', status: 'failed', shots: [shot] })
+    manifest.tests = statuses.map((status, index) => ({
+      id: `test-${index}`,
+      title: `test ${index}`,
+      titlePath: [`test ${index}`],
+      spec: 'home.shots.ts',
+      project: 'chromium',
+      status,
+      retry: 0,
+      durationMs: 1,
+    }))
+    fs.mkdirSync(path.join(runDir, 'shots'), { recursive: true })
+    fs.mkdirSync(path.join(runDir, 'videos'))
+    fs.writeFileSync(path.join(runDir, shot.file), uniquePng(8))
+    fs.writeFileSync(path.join(runDir, shot.video!), 'video')
+    fs.writeFileSync(path.join(runDir, 'manifest.json'), JSON.stringify(manifest))
+    const url = pathToFileURL(generateGallery(runDir).galleryPath).href
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 320, height: 640 },
+    ]) {
+      const page = await browser.newPage({ viewport })
+      try {
+        await page.goto(url)
+        expect(await page.locator('.status .badge').first().textContent()).toContain(
+          '40 passed · 1 failed · 2 timed out · 3 skipped',
+        )
+        expect(await page.locator('.spec-head a').count()).toBe(1)
+        const media = (await page.locator('.card .media').first().boundingBox())!
+        expect(Math.min(media.y + media.height, viewport.height) - media.y).toBeGreaterThanOrEqual(
+          120,
+        )
+      } finally {
+        await page.close()
+      }
+    }
+  })
+
+  it('gives phone filter chips a full-width scrolling row with the counter above it', async () => {
     const runDir = path.join(root, 'chips')
     const shots = [
       [320, 568, 2],
@@ -597,7 +648,7 @@ describe('gallery browser behavior', () => {
           chipCount: boxes.length,
           oneRow: new Set(boxes.map((box) => box.top)).size,
           rowInset: search.width - row.width,
-          clearOfCounter: boxes.every((box) => box.bottom <= counter.top),
+          clearOfCounter: boxes.every((box) => box.top >= counter.bottom),
           chipOverflow: chips.scrollWidth - chips.clientWidth,
           pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           position: style(document.querySelector('.controls')!).position,

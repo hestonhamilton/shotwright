@@ -160,8 +160,8 @@ footer .source { margin: 8px 0 0; font-size: .9em; overflow-wrap: anywhere; }
   .run-facts-disclosure { margin-top: 4px; }
   .runfacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin: 6px 0; padding: 8px; }
-  .controls label { grid-column: 1 / -1; }
-  .result-count { grid-column: 1 / -1; margin: 0; font-size: 12px; white-space: nowrap; }
+  .controls label { grid-area: 1 / 1 / auto / -1; }
+  .result-count { grid-area: 1 / 1 / auto / -1; justify-self: end; align-self: start; margin: 0; font-size: 12px; white-space: nowrap; }
   .controls .keyboard { display: none; }
   .chips { grid-column: 1 / -1; flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; padding-bottom: 2px; }
   .chip { flex: 0 0 auto; }

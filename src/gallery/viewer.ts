@@ -145,7 +145,12 @@ export const VIEWER_SCRIPT = `
       ? Math.min(1, ...pairPanes.flatMap((pane, index) => [pane.clientWidth / dimensions[index].width, (pane.clientHeight - pairStage(pane).offsetTop) / dimensions[index].height]))
       : Math.min(1, overlayPane.clientWidth / stageWidth, (overlayPane.clientHeight - pairStage(overlayPane).offsetTop) / stageHeight);
     let fit = measure();
-    if (fit < 1) { pairDetails.textContent = details; fit = measure(); }
+    if (fit < 1) {
+      pairDetails.textContent = details;
+      // Dropping the sentence can free a line; keep the smaller fit so the button never loses its reason.
+      const bare = measure();
+      if (bare < 1) fit = bare;
+    }
     const scale = actual ? 1 : Math.max(0, fit);
     pairPanes.forEach((pane, index) => {
       const stage = pairStage(pane);
@@ -316,7 +321,7 @@ export const VIEWER_SCRIPT = `
       dialog.querySelector('[data-close]').focus();
     }
     const pending = image;
-    try { await pending.decode(); } catch { return; }
+    try { await pending.decode(); } catch { if (token === generation) setHelp(); return; }
     if (token !== generation || !dialog.open) return;
     size();
     void ready(token);

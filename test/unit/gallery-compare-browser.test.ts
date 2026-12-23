@@ -574,6 +574,50 @@ it('fits 1000x700 and 1000x8000 pairs within both panes at mobile and desktop si
   }
 }, 30_000)
 
+it('always gives a reason when Actual pixels is disabled, at every height around the fit boundary', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shotwright-pair-boundary-'))
+  const browser = await chromium.launch({ headless: true })
+  try {
+    const runs = (['a', 'b'] as const).map((side) => {
+      const dir = path.join(root, side)
+      fs.mkdirSync(path.join(dir, 'shots'), { recursive: true })
+      const image = new PNG({ width: 300, height: 300 })
+      image.data.fill(side === 'a' ? 255 : 128)
+      fs.writeFileSync(path.join(dir, 'shots', 'edge.png'), PNG.sync.write(image))
+      const shots = [makeShot({ name: 'edge', file: 'shots/edge.png' })]
+      fs.writeFileSync(
+        path.join(dir, 'manifest.json'),
+        JSON.stringify(makeManifest({ runId: side, shots })),
+      )
+      return dir
+    })
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    await page.goto(pathToFileURL(generateCompareGallery(runs[0]!, runs[1]!).outputFile).href)
+    await page.locator('[data-viewer-pair-a]').click()
+    await page.locator('#inspection-dialog[data-viewer-state="ready"]').waitFor()
+    await page.locator('[data-pair-mode="swipe"]').click()
+    const toggle = page.locator('[data-viewer-toggle]')
+    const states = new Set<boolean>()
+    for (let height = 700; height >= 480; height -= 8) {
+      await page.setViewportSize({ width: 390, height })
+      await toggle.evaluate(
+        (element) =>
+          new Promise((done) =>
+            element.ownerDocument.defaultView!.requestAnimationFrame(() => done(null)),
+          ),
+      )
+      const disabled = await toggle.isDisabled()
+      const explained = (await page.locator('.pair-details').textContent())!.includes('already fit')
+      expect({ height, disabled, explained }).toEqual({ height, disabled, explained: disabled })
+      states.add(disabled)
+    }
+    expect(states.size).toBe(2)
+  } finally {
+    await browser.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)
+
 it('filters final compare pairs and keeps native jump links usable', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shotwright-compare-navigation-'))
   const browser = await chromium.launch({ headless: true })
