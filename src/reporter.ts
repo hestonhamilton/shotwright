@@ -26,6 +26,7 @@ import { runEnvironment } from './provenance.js'
 interface FinalResult {
   test: TestCase
   result: TestResult
+  videoSources: Map<string, TestResult['attachments'][number]>
 }
 export default class ShotwrightReporter implements Reporter {
   private startedAt = ''
@@ -37,7 +38,37 @@ export default class ShotwrightReporter implements Reporter {
   }
   onTestEnd(test: TestCase, result: TestResult): void {
     const prior = this.finals.get(test.id)
-    if (!prior || result.retry >= prior.result.retry) this.finals.set(test.id, { test, result })
+    if (!prior || result.retry >= prior.result.retry)
+      this.finals.set(test.id, { test, result, videoSources: this.matchVideos(test, result) })
+  }
+  /** Runs at test end: Playwright deletes the source recordings before onEnd. */
+  private matchVideos(test: TestCase, result: TestResult): FinalResult['videoSources'] {
+    const matches: FinalResult['videoSources'] = new Map()
+    const videos = result.attachments.filter((a) => a.name === 'video' && a.path)
+    const runDir = process.env.SHOTWRIGHT_RUN_DIR
+    if (!runDir || !videos.length) return matches
+    try {
+      const sources = new Set<string>()
+      for (const s of readSidecars(runDir))
+        if (s.kind === 'shot' && s.testId === test.id && s.retry === result.retry && s.videoSource)
+          sources.add(s.videoSource)
+      for (const source of sources) {
+        if (!fs.existsSync(source)) continue
+        const { size } = fs.statSync(source)
+        const match = videos.find(
+          (video) =>
+            fs.existsSync(video.path!) &&
+            fs.statSync(video.path!).size === size &&
+            fs.readFileSync(video.path!).equals(fs.readFileSync(source)),
+        )
+        if (match) matches.set(source, match)
+      }
+    } catch (error) {
+      console.error(
+        `shotwright: video matching failed: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+    return matches
   }
   async onEnd(result: FullResult): Promise<void> {
     const runDir = process.env.SHOTWRIGHT_RUN_DIR
@@ -59,7 +90,7 @@ export default class ShotwrightReporter implements Reporter {
     const prefixes = new Map<string, string>()
     let notedTemporary = false
     try {
-      for (const [id, { test, result: attempt }] of this.finals) {
+      for (const [id, { test, result: attempt, videoSources }] of this.finals) {
         let fileSuite = test.parent
         while (fileSuite.parent && fileSuite.type !== 'file') fileSuite = fileSuite.parent
         const spec = path
@@ -91,7 +122,8 @@ export default class ShotwrightReporter implements Reporter {
           ...(errorMessage ? { error: { message: errorMessage } } : {}),
         })
         const stem = this.stem(spec, title, id, project, prefixes)
-        const media = { video: null as string | null, trace: null as string | null }
+        const media = { videos: new Map<string, string>(), trace: null as string | null }
+        let videoCount = 0
         const failed = attempt.status !== 'passed' && attempt.status !== 'skipped'
         const failure: FailureEntry = { testId: id, files: [] }
         const names = new Set<string>()
@@ -103,7 +135,14 @@ export default class ShotwrightReporter implements Reporter {
                 ? 'trace'
                 : 'failure'
           if (category === 'failure' && !failed) continue
-          const suffix = category === 'video' ? '.webm' : category === 'trace' ? '.zip' : ''
+          if (category === 'video') videoCount++
+          // A stem ends in a hash, so `-2` cannot name another test's file.
+          const suffix =
+            category === 'video'
+              ? `${videoCount > 1 ? `-${videoCount}` : ''}.webm`
+              : category === 'trace'
+                ? '.zip'
+                : ''
           const basename = this.attachmentName(attachment.name, attachment.path, names)
           const file =
             category === 'failure' ? `failures/${stem}/${basename}` : `${category}/${stem}${suffix}`
@@ -113,7 +152,8 @@ export default class ShotwrightReporter implements Reporter {
             if (attachment.path) fs.copyFileSync(attachment.path, dest)
             else if (attachment.body) fs.writeFileSync(dest, attachment.body)
             else throw new Error('attachment has no bytes')
-            if (category === 'video') media.video = file
+            for (const [source, match] of videoSources)
+              if (match === attachment) media.videos.set(source, file)
             if (category === 'trace') media.trace = file
             if (failed)
               failure.files.push({
