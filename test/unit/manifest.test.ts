@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import {
   assembleManifest,
+  publishedError,
   shotKey,
   type AssembleInput,
   type ShotSidecar,
@@ -272,5 +273,25 @@ describe('assembleManifest', () => {
     expect(() =>
       assembleManifest(input([sidecar({ videoSource: videoSource as string })])),
     ).toThrow(/invalid videoSource/)
+  })
+})
+
+describe('publishedError', () => {
+  const runDir = path.join(process.cwd(), 'shots-output/run-1')
+  it.each([
+    [`open '${runDir}/shots/a.png'`, "open 'shots/a.png'"],
+    [`stat '${runDir}'`, "stat '.'"],
+    [
+      `Executable doesn't exist at ${os.homedir()}/.cache/x`,
+      "Executable doesn't exist at ~/.cache/x",
+    ],
+    [`${os.homedir()}-other/x`, `${os.homedir()}-other/x`],
+    [
+      "ENOENT: no such file, copyfile '/mnt/data/a.txt' -> '/mnt/b.txt'",
+      "ENOENT: no such file, copyfile 'a.txt' -> 'b.txt'",
+    ],
+    ["Expected '/orders/1', received '/login'", "Expected '/orders/1', received '/login'"],
+  ])('%s', (message, expected) => {
+    expect(publishedError(new Error(message), runDir)).toBe(expected)
   })
 })
