@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -291,7 +291,36 @@ describe('publishedError', () => {
       "ENOENT: no such file, copyfile 'a.txt' -> 'b.txt'",
     ],
     ["Expected '/orders/1', received '/login'", "Expected '/orders/1', received '/login'"],
+    ["ENOENT: no such file, open '/mnt/o'brien/x.txt'", "ENOENT: no such file, open 'x.txt'"],
+    ['spawn /opt/vendor/chrome ENOENT', 'spawn chrome ENOENT'],
+    ["EXPECTED: '/orders/1'", "EXPECTED: '/orders/1'"],
   ])('%s', (message, expected) => {
     expect(publishedError(new Error(message), runDir)).toBe(expected)
+  })
+  it('covers a symlinked home, a trailing slash and an empty HOME', () => {
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'shotwright-home-')))
+    try {
+      const real = path.join(base, 'real'),
+        link = path.join(base, 'link')
+      fs.mkdirSync(real)
+      fs.symlinkSync(real, link)
+      vi.spyOn(process, 'cwd').mockReturnValue('/nowhere/project')
+      vi.stubEnv('HOME', `${link}/`)
+      vi.spyOn(os, 'tmpdir').mockReturnValue('/nowhere/tmp')
+      expect(publishedError(`at ${real}/a and ${link}/b`, runDir)).toBe('at ~/a and ~/b')
+      vi.stubEnv('HOME', '')
+      expect(publishedError("open 'a.png'", runDir)).toBe("open 'a.png'")
+    } finally {
+      vi.restoreAllMocks()
+      vi.unstubAllEnvs()
+      fs.rmSync(base, { recursive: true, force: true })
+    }
+  })
+  it('still returns text when the user has no home folder', () => {
+    vi.spyOn(os, 'homedir').mockImplementation(() => {
+      throw new Error('no home')
+    })
+    expect(publishedError('plain', runDir)).toBe('plain')
+    vi.restoreAllMocks()
   })
 })
