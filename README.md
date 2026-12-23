@@ -5,7 +5,7 @@ Scripted Playwright walkthroughs that give people screenshots, videos and traces
 [![npm version](https://img.shields.io/npm/v/shotwright)](https://www.npmjs.com/package/shotwright)
 [![CI](https://github.com/hestonhamilton/shotwright/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/hestonhamilton/shotwright/actions/workflows/verify.yml)
 
-![The shotwright gallery showing two captures from one walkthrough, a filled-in form and an open dialog, each with its test result and image details](https://raw.githubusercontent.com/hestonhamilton/shotwright/main/docs/images/gallery.png)
+![The shotwright gallery showing two captures from one walkthrough, a filled-in form and an open dialog, each with its test result and image details](https://github.com/hestonhamilton/shotwright/raw/main/docs/images/gallery.png)
 
 > **Licensed AGPL-3.0-or-later.** Works that incorporate or modify shotwright
 > carry its copyleft. Using it as a development tool does not by itself change
