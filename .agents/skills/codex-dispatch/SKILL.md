@@ -60,8 +60,7 @@ any other name goes to Codex unchanged. The levels come from `scripts/models.sh`
   machine. Their real names and folders are in `local/codex-accounts.md` in the
   main checkout, which is gitignored: never write them in a committed file.
 - Every home needs the same `[sandbox_workspace_write]` table, with
-  `network_access = true` and the bead worktrees under a writable root; without
-  the table a `--write` task runs with no network and cannot `pnpm install`.
+  `network_access = true`; without the table a `--write` task runs with no network and cannot `pnpm install`.
   `codex-acct doctor` reports a home that differs.
 - A long-lived broker pins the account per cwd and reads `config.toml` only
   when it starts. An inline `CODEX_HOME=` on dispatch does **not** override a

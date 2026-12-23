@@ -64,9 +64,8 @@ codex-acct pick                 # the account the tier waterfall would choose no
   for an account that is healthy. Treat that as "unknown", switch once, retry.
 - Every home needs the same `[sandbox_workspace_write]` table
   (`/codex-dispatch`). The writable root of a `--write` task is the cwd the
-  wrapper runs from; bead worktrees sit beside the primary checkout
-  (`<repo>-wt/<name>/`), so set `CODEX_JOB_ROOT=<bead worktree>`. `.git` stays
-  read-only, so **the orchestrator commits**, never the delegate.
+  wrapper runs from (the primary checkout), which contains every
+  `worktrees/<bead-id>/` worktree; `.git` stays read-only, so **the orchestrator commits**, never the delegate.
 
 ## Dispatching
 
@@ -76,8 +75,8 @@ Every Codex call goes through `.agents/skills/codex-jobs/scripts/codex-job.sh`
 subagent on the run and cannot poll.
 
 Write the prompt so it survives having no conversation context: bead id, the
-worktree directory (the delegate's cwd when `CODEX_JOB_ROOT` is set) and the
-rule that nothing outside it is touched, the phase contract (research = no `src/` edits; implement = code against the committed
+worktree directory (relative to the delegate's cwd: the primary checkout, or
+`CODEX_JOB_ROOT` when set) and the rule that nothing outside it is touched, the phase contract (research = no `src/` edits; implement = code against the committed
 plan, step numbers quoted), the acceptance criteria verbatim, `file:line` for
 every claim, "flag a wrong premise rather than build on one", and "do not run
 `git commit`, `git push`, `bd close` or any `bd` write".
