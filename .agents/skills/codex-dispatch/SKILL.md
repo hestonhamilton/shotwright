@@ -16,63 +16,41 @@ Every Codex home sets `model = "gpt-6.1-terra"` and
 choice:
 
 ```
-.agents/skills/codex-jobs/scripts/codex-job.sh dispatch --write "<prompt>"   # gpt-6.1-terra, medium
+codex-acct run-next --write -- -C <worktree> - < brief.md   # gpt-6.1-terra, medium
 ```
 
-Pass `--model` or `--effort` only when a row below says so.
+Pass another model or effort only when a row below says so.
 
 ## Models
 
-| Model | Default effort | Levels | Use for |
-|---|---|---|---|
-| `gpt-6-luna` | medium | low → max | High-volume, well-specified or mechanical work: renames, boilerplate, simple test fixes, running checks and summarising them, parallel fan-out lanes. |
-| `gpt-6.1-terra` | low (the config raises it to medium) | low → ultra | Implementation, debugging, research docs and code review. The default. |
-| `gpt-6.2-sol` | **low** | low → ultra | Work where a miss is expensive: root causes, cross-file refactors, migrations. Pass `--effort high`. |
-| `gpt-6.2-astra` | **low** | low → ultra | The last resort: a slice sol already failed. |
+| Model | `run-next` flag | Default effort | Levels | Use for |
+|---|---|---|---|---|
+| `gpt-6-luna` | `--cheap` (high effort) | medium | low → max | High-volume, well-specified or mechanical work: renames, boilerplate, simple test fixes, running checks and summarising them, parallel fan-out lanes. |
+| `gpt-6.1-terra` | none | low (the config raises it to medium) | low → ultra | Implementation, debugging, research docs and code review. The default. |
+| `gpt-6.2-sol` | `--high` (high effort) | **low** | low → ultra | Work where a miss is expensive: root causes, cross-file refactors, migrations. |
+| `gpt-6.2-astra` | `--max` (medium effort) | **low** | low → ultra | The last resort: a slice sol already failed. |
 
-Pass the full slug to `--model`: the companion's only shortcut is `spark`, and
-any other name goes to Codex unchanged. The levels come from `scripts/models.sh`
+A read-only companion job takes `--model <full slug>` and `--effort` instead of
+the flags; its only model shortcut is `spark`. The levels come from `scripts/models.sh`
 (below); rerun it when a newer model appears.
 
 ## Effort
 
 - **Raise effort before switching to a bigger model** when the task needs
   deeper reasoning but no more capability. `high` or `xhigh` for hard debugging
-  and redteam gates; lower for quick lookups.
-- The companion caps `--effort` at `none|minimal|low|medium|high|xhigh`; the
+  and redteam gates; lower for quick lookups. On a direct run, put
+  `-c model_reasoning_effort="high"` after the `--`.
+- The companion (read-only jobs) caps `--effort` at `none|minimal|low|medium|high|xhigh`; the
   models' `max` and `ultra` levels are not reachable through it.
-- A `high`-effort implementation job can spend a Plus account's 5h window in
-  about 20 minutes and die mid-slice with "You've hit your usage limit" in the
-  job log (`status` shows `failed`; `result` returns its last note, which reads
-  like a hand-back). Check limits **right before** dispatching:
+- A `--high` implementation run can spend a Plus account's 5h window in about 20
+  minutes. `codex-acct usage` shows what is left.
 
-  ```
-  codex-acct usage
-  ```
+## Accounts
 
-  Continue a limit-killed run on another account from the diff it left,
-  never from scratch (`/delegated-orchestrator` → Drain every account).
-
-## Accounts and sandbox
-
-- Each account has its own home folder, passed as `CODEX_HOME=<account home>`;
-  unset, Codex uses `~/.codex`. `codex-acct list` shows the accounts on this
-  machine. Their real names and folders are in `local/codex-accounts.md` in the
-  main checkout, which is gitignored: never write them in a committed file.
-- Every home needs the same `[sandbox_workspace_write]` table, with
-  `network_access = true`; without the table a `--write` task runs with no network and cannot `pnpm install`.
-  `codex-acct doctor` reports a home that differs.
-- A long-lived broker pins the account per cwd and reads `config.toml` only
-  when it starts. An inline `CODEX_HOME=` on dispatch does **not** override a
-  live broker. Check which home the broker carries and restart it only when no
-  task is running on that cwd:
-
-  ```
-  ps -eo pid,args | grep '[a]pp-server-broker.mjs serve' | grep -- "--cwd $PWD "
-  tr '\0' '\n' < /proc/<broker pid>/environ | grep CODEX_HOME
-  codex-acct restart "$PWD"
-  ```
-
+- `run-next` picks the account itself. `codex-acct list` shows the accounts on
+  this machine; their real names and folders are in the gitignored
+  `local/codex-accounts.md` of the main checkout: never write them in a
+  committed file.
 - `scripts/models.sh` prints what each model in a home's models cache
   supports (default level, level range). The cache is what the CLI last
   fetched, **not** the entitlement list. When a slug is in doubt, probe it
