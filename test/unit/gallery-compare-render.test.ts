@@ -302,7 +302,7 @@ it('renders all seven verdict labels, gate summary, diff image, and run status',
     )
     expect(page).toContain('<p class="provenance-status">Render environment details incomplete</p>')
     expect(sha256(page)).toMatchInlineSnapshot(
-      `"442846e2377c3938351f2068b9fbd5b8325b3dbeaa6ad030d19a81f71e749549"`,
+      `"262780cde13b27dc230da5fb1e2f01bb4245acf4950e6c0cc575f8a0087c23cf"`,
     )
     expect(sha256(JSON.stringify(summary, null, 2) + '\n')).toMatchInlineSnapshot(
       `"25921cb2341aa0cab3aef4ce30ad07ac37f01a467bbc20b4d45110ed6f0edcb8"`,
@@ -346,7 +346,9 @@ it('renders all seven verdict labels, gate summary, diff image, and run status',
     )
     expect(html).toContain('data-pair-name="identical"')
     expect(html).toContain('fail-on-change on')
-    expect(html).toContain('pairs counted by gate · Changed')
+    expect(html).toMatch(
+      /<p class="compare-summary">Changed [^<]*<\/p><p class="compare-gate">\d+ pairs counted by gate<\/p>/,
+    )
     expect(html).toContain('aria-pressed="true" disabled>All 8</button>')
     expect(html).toContain('data-compare-filter="gated"')
     expect(html).toMatch(
@@ -569,31 +571,21 @@ it('marks exactly the cards the gate counts, derived from the same predicate as 
       outputFile: path.join(root, 'lenient.html'),
     })
     const lenient = fs.readFileSync(lenientResult.outputFile, 'utf8')
-    expect(find(lenient, 'tint')).not.toContain('would count toward gate')
-    expect(find(lenient, 'tint')).not.toContain(' gated')
-    expect(find(lenient, 'kept')).toContain('artifact · changed · would count toward gate')
-    expect(marked(lenient, 'would count toward gate')).toBe(gatedCount(lenient))
-    expect(gatedCount(lenient)).toBe(1)
-    expect(lenient).toContain('1 pair would count toward the gate')
-    expect(lenient).toContain(
-      'data-compare-filter="gated" aria-pressed="false" disabled>Would gate 1</button>',
-    )
+    expect(find(lenient, 'kept')).toContain('artifact · changed</span>')
+    expect(find(lenient, 'noisy')).toContain('artifact · changed · ignored</span>')
+    expect(lenient).not.toContain('data-compare-filter="gated"')
     expect(strict).toContain('Strict mode: similar pairs count toward the gate unless ignored.')
     expect(strict).toContain('ignored non-parity 1 · gated pairs 2 · fail-on-change on')
-    expect(lenient).toContain(
-      'ignored non-parity 1 · pairs that would count toward the gate 1 · fail-on-change off',
-    )
+    expect(lenient).toContain('Non-parity: measured 2 · ignored 1 · fail-on-change off')
 
     // The in-memory renderer takes the same flag and agrees with the generator.
     const model = buildCompareModel(loadGalleryModel(a), loadGalleryModel(b), {
       aRunDir: a,
       bRunDir: b,
     })
-    for (const strictFlag of [false, true]) {
-      const html = renderCompare(model, false, {}, strictFlag)
-      expect(marked(html, 'would count toward gate')).toBe(gatedCount(html))
-    }
-    expect(renderCompare(model, false, {}, true)).toContain(
+    const strictOnly = renderCompare(model, false, {}, true)
+    expect(marked(strictOnly, 'would count toward gate')).toBe(gatedCount(strictOnly))
+    expect(strictOnly).toContain(
       'Strict mode: similar pairs would count toward the gate unless ignored.',
     )
     for (const [result, html, strictFlag] of [
@@ -605,12 +597,56 @@ it('marks exactly the cards the gate counts, derived from the same predicate as 
       ).length
       expect(result.model.pairs.some((pair) => pair.ignored)).toBe(true)
       expect(result.gate.nonParity).toBe(predicateCount)
-      expect(gatedCount(html)).toBe(predicateCount)
+      if (strictFlag) expect(gatedCount(html)).toBe(predicateCount)
       expect((html.match(/data-compare-gated="true"/g) ?? []).length).toBe(predicateCount)
     }
     expect(
       renderCompareHeader(strictResult.model, true, { ...strictResult.gate, nonParity: 99 }, true),
     ).toContain('Gated 2</button>')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+it('words the gate only when strict or fail-on-change asks for one', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shotwright-gate-wording-'))
+  try {
+    const [a, b] = ['a', 'b'].map((id) => {
+      const dir = path.join(root, id)
+      fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+      const artifacts = ['kept', 'noisy'].map((name) => {
+        fs.writeFileSync(path.join(dir, 'data', `${name}.txt`), `${name}-${id}`)
+        return {
+          spec: 'example.shots.ts',
+          name,
+          file: `data/${name}.txt`,
+          contentType: 'text/plain',
+          bytes: name.length + 2,
+          testId: 'test-note',
+        }
+      })
+      fs.writeFileSync(
+        path.join(dir, 'manifest.json'),
+        JSON.stringify(makeManifest({ runId: id, artifacts })),
+      )
+      return dir
+    }) as [string, string]
+    const model = buildCompareModel(loadGalleryModel(a), loadGalleryModel(b), {
+      aRunDir: a,
+      bRunDir: b,
+    })
+    const html = (failOnChange: boolean, strict: boolean): string =>
+      renderCompare(model, failOnChange, {}, strict)
+    // gallery-compare-browser.test.ts reads the plain page's whole text for gate wording.
+    const plain = html(false, false)
+    expect(plain).toContain('<p class="compare-summary">Changed 2</p>')
+    expect(plain).not.toContain('class="compare-gate"')
+    expect(plain).not.toContain('data-compare-filter="gated"')
+    expect(plain.match(/<span class="badge">artifact · changed<\/span>/g)).toHaveLength(2)
+    expect(html(false, true)).toContain(
+      '<p class="compare-gate">2 pairs would count toward the gate</p>',
+    )
+    expect(html(true, false)).toContain('<p class="compare-gate">2 pairs counted by gate</p>')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -631,7 +667,8 @@ it('explains an empty comparison without changing verdict totals', () => {
     })
     const html = renderCompare(model)
     expect(html).toContain('No pairs to compare')
-    expect(html).toContain('pairs that would count toward the gate 0')
+    expect(html).toContain('<p class="compare-summary">No pairs</p>')
+    expect(html).toContain('Non-parity: measured 0 · ignored 0 · fail-on-change off')
     expect(html).not.toContain('data-compare-filter="gated"')
     expect(html).not.toContain('<li data-compare-jump>')
   } finally {

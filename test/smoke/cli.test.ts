@@ -410,9 +410,11 @@ function expectCompareGallery(): void {
     expect(html).toContain(unfilteredRun.manifest.runId)
     expect(html).toContain(videoRun.manifest.runId)
     expect(html).toContain('Pairing key: spec + name · threshold 0.1 · includeAA false')
-    expect(html).toMatch(
-      /Gate: measured non-parity \d+ · ignored non-parity 0 · pairs that would count toward the gate \d+ · fail-on-change off/,
-    )
+    expect(html).toMatch(/Non-parity: measured \d+ · ignored 0 · fail-on-change off/)
+    // A plain compare is report-only, so no gate line, filter or badge.
+    expect(html).not.toContain('class="compare-gate"')
+    expect(html).not.toContain('data-compare-filter="gated"')
+    expect(html).not.toMatch(/toward (?:the )?gate|counted by gate/)
     expect(html).toContain('aria-label="Compare filters"')
     expect(html).toContain('form-filled')
     expect(html).toContain('about-desktop')

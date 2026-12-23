@@ -15,6 +15,8 @@ Compare always computes seven states: `identical`, `similar`, `changed`, `size-c
 
 The 2026-10-26 amendment makes `--ignore <spec.shots.ts/name>` a repeatable exact artifact selection. Ignoring never changes a measured state or diagnostic. Reports distinguish measured non-parity, ignored measured non-parity, and gated pairs; they never claim parity while measured non-parity remains. `--threshold` accepts 0 through 1. `--strict` adds unignored `similar` pairs to the gate, while `--fail-on-change` alone controls the exit code. Counts are finalized after image hydration.
 
+The 2026-12-22 amendment limits gate wording in the HTML to runs with `--fail-on-change` or `--strict`. The page always leads with counts per state; a plain compare is report-only, so it shows measured and ignored non-parity but no gated count, filter or card marker. `compare.json` and the terminal still report all three. The first external adoption found that gate wording read as a verdict.
+
 ## Alternatives weighed
 
 | Option | Pros | Cons | Why not |
