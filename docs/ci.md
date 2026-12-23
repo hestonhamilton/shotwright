@@ -55,8 +55,10 @@ All inputs are optional.
 `playwright-args` is rejected if it is not a JSON array of strings, if any
 element contains a control character, or if any element is `--config`, `-c`,
 `--trace`, `--reporter` or `--output`, alone or with a value attached. Use the
-`config-path` input for the config and the `traces` input for traces. `shotwright run` takes `--only` and `--video` from these arguments
-itself, with a warning, so `'["--workers=1","--video"]'` records video.
+`config-path` input for the config and the `traces` input for traces. The job
+checks this before it installs anything, so a rejected value fails early.
+`shotwright run` takes `--only` and `--video` from these arguments itself, with a
+warning, so `'["--workers=1","--video"]'` records video.
 
 The generated caller overrides two defaults:
 
