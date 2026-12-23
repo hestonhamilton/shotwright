@@ -13,6 +13,7 @@ import { parseOnly } from './filter.js'
 import { formatGalleryDiagnostics, generateGallery } from './gallery/generate.js'
 import {
   assembleManifest,
+  publishedError,
   readSidecars,
   type FailureEntry,
   type TestArtifacts,
@@ -119,7 +120,7 @@ export default class ShotwrightReporter implements Reporter {
           status: attempt.status,
           retry: attempt.retry,
           durationMs: attempt.duration,
-          ...(errorMessage ? { error: { message: errorMessage } } : {}),
+          ...(errorMessage ? { error: { message: publishedError(errorMessage, runDir) } } : {}),
         })
         const stem = this.stem(spec, title, id, project, prefixes)
         const media = { videos: new Map<string, string>(), trace: null as string | null }
@@ -170,9 +171,8 @@ export default class ShotwrightReporter implements Reporter {
               console.error(`shotwright: copied error-context: ${path.join(runDir, file)}`)
             }
           } catch (error) {
-            evidenceErrors.push(
-              `${file}: ${error instanceof Error ? error.message : String(error)}`,
-            )
+            console.error(`${file}: ${error instanceof Error ? error.message : String(error)}`)
+            evidenceErrors.push(`${file}: ${publishedError(error, runDir)}`)
           }
         }
         artifacts.set(id, media)
@@ -182,9 +182,8 @@ export default class ShotwrightReporter implements Reporter {
       try {
         fs.rmSync(path.join(runDir, SIDECAR_DIR), { recursive: true, force: true })
       } catch (error) {
-        evidenceErrors.push(
-          `sidecar cleanup: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        console.error(`sidecar cleanup: ${error instanceof Error ? error.message : String(error)}`)
+        evidenceErrors.push(`sidecar cleanup: ${publishedError(error, runDir)}`)
       }
     }
     const evidence = evidenceErrors.length
@@ -212,15 +211,17 @@ export default class ShotwrightReporter implements Reporter {
       artifacts,
     })
     let galleryError: string | null = null
+    let galleryPublished: string | null = null
     try {
       const generated = generateGallery(runDir, manifest)
       if (generated.diagnostics.length)
         galleryError = formatGalleryDiagnostics(generated.diagnostics)
     } catch (error) {
       galleryError = error instanceof Error ? error.message : String(error)
+      galleryPublished = publishedError(error, runDir)
     }
     if (galleryError) {
-      manifest.publication.gallery = { ok: false, error: galleryError }
+      manifest.publication.gallery = { ok: false, error: galleryPublished ?? galleryError }
       fs.rmSync(path.join(runDir, 'gallery.html'), { force: true })
       // A failed gallery still has a manifest for run discovery.
     }
@@ -240,7 +241,6 @@ export default class ShotwrightReporter implements Reporter {
       updateLatestSymlink(path.dirname(runDir), path.basename(runDir))
     console.log(`shotwright: ${manifest.shots.length} shot(s) → ${runDir}`)
     if (galleryError) console.error(galleryError)
-    if (evidenceErrors.length) console.error(evidenceErrors.join('\n'))
     if (!manifest.publication.gallery.ok || !manifest.publication.evidence.ok) {
       const failures = [
         !manifest.publication.gallery.ok

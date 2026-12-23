@@ -70,10 +70,11 @@ Two caveats, so this section is not making a promise the repo does not keep:
   enforces it locally; PRs are checked by hand.
 - **Commits** are `<bead-id>: <subject>`. Say what was wrong, not what you typed.
 - **No AI attribution** on commits or PRs — no co-author trailer naming an
-  assistant, no "Generated with" footer. A hook blocks it. Using an AI assistant
-  is fine; crediting it as an author is not, because a commit's author is who is
-  accountable for it. (The hook is a maintainer-side agent hook, not a git hook,
-  so it does not run on a contributor's clone; the ban is enforced at review.)
+  assistant, no "Generated with" footer. Using an AI assistant is fine; crediting
+  it as an author is not, because a commit's author is who is accountable for it.
+  A `commit-msg` git hook in `.pre-commit-config.yaml` blocks it in any clone
+  where you have run `pre-commit install`. The hook checks commit messages, not PR
+  text; PR text is checked at review.
 
 ### Repository layout
 
