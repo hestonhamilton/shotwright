@@ -76,6 +76,15 @@ Two caveats, so this section is not making a promise the repo does not keep:
   where you have run `pre-commit install`. The hook checks commit messages, not PR
   text; PR text is checked at review.
 
+### Repository layout
+
+| Path | Purpose |
+|---|---|
+| `src/` | The package: config factory, `shot()` helpers, gallery/compare/CLI |
+| `templates/` | Files `init` scaffolds into a consuming project |
+| `demo/` | Tiny static demo app the harness self-tests against |
+| `docs/` | Design doc, ADRs, release runbook. PR numbers and short SHAs cited in documents dated before 2026-10-05 refer to the private pre-release history, not to this repository's PRs |
+
 ## 4. Before you open a PR
 
 ```sh
