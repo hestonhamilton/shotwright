@@ -290,6 +290,12 @@ shotwright init     [--dry-run] [--package-manager npm|pnpm|yarn]
 - Arguments after `--` go to `playwright test`. The exceptions are `--only`,
   `--video` and a `--trace` with no Playwright trace mode after it: shotwright
   applies these itself and prints a warning.
+- With `--video`, each shot links the video of the page it was taken on. A test
+  that records several pages keeps every recording.
+- Shots of pages from `browser.newContext()` have no video link, because
+  shotwright does not record those pages. With a remotely connected browser, no
+  shot has one, because Playwright does not say which recording belongs to which
+  page.
 
 ### `runs`
 

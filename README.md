@@ -165,7 +165,8 @@ shotwright init     [--dry-run] [--package-manager npm|pnpm|yarn]
 ```
 
 - **`run`** captures. `--only` limits which shots are saved; every walkthrough
-  still runs in full.
+  still runs in full. With `--video`, each shot links the video of its own page.
+  Pages you open with `browser.newContext()` have no video.
 - **`runs`** lists passed, failed and incomplete runs.
 - **`gallery`** builds the review page and serves it.
 - **`compare`** writes a page comparing two runs.
