@@ -4,8 +4,8 @@
 # fetched; a slug missing from it can still be accepted (SKILL.md says how to
 # probe one), so read this as "what the CLI knows", not "what is allowed".
 #
-#   scripts/models.sh            # ~/.codex
-#   CODEX_HOME=~/.codex-accounts/<account> scripts/models.sh
+#   scripts/models.sh            # $CODEX_HOME, or ~/.codex when unset
+#   CODEX_HOME=<account home> scripts/models.sh
 set -euo pipefail
 cache="${CODEX_HOME:-$HOME/.codex}/models_cache.json"
 [ -r "$cache" ] || { echo "models.sh: no cache at $cache (run any codex command first)" >&2; exit 1; }
