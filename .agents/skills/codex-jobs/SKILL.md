@@ -20,9 +20,9 @@ id=$(.agents/skills/codex-jobs/scripts/codex-job.sh dispatch --write "<prompt>")
 - The wrapper runs every companion call from the **primary checkout** (the
   sandbox's writable root is inherited from cwd, and per-worktree registries
   hide jobs), so it is safe to invoke from any worktree. Bead worktrees live
-  *beside* the primary checkout (`<repo>-wt/<name>/`), not under that cwd, so run
-  a `--write` task from its own worktree: `CODEX_JOB_ROOT=<bead worktree>`.
-  `.git` stays read-only and the orchestrator commits.
+  *inside* the primary checkout (`worktrees/<bead-id>/`, gitignored), so a
+  `--write` task can edit them; `.git` stays read-only and the orchestrator
+  commits.
 - **Two accounts at once:** a broker is per cwd and pins one account, so give
   each lane its own cwd: run the wrapper with `CODEX_JOB_ROOT=<bead worktree>
   CODEX_HOME=<account home>` on dispatch. That lane's cwd is that worktree (its
@@ -40,8 +40,8 @@ id=$(.agents/skills/codex-jobs/scripts/codex-job.sh dispatch --write "<prompt>")
 - The wrapper always backgrounds and prints the bare job id on stdout; the
   human-readable dispatch line goes to stderr.
 - Write prompts that survive having no conversation context: bead id, worktree
-  directory (the cwd when `CODEX_JOB_ROOT` is set), phase contract, acceptance criteria
-  verbatim, `file:line` demanded for every claim, "flag a wrong premise rather
+  directory relative to the cwd (the primary checkout, or `CODEX_JOB_ROOT`),
+  phase contract, acceptance criteria verbatim, `file:line` demanded for every claim, "flag a wrong premise rather
   than build on it", "no git commit / push / bd writes".
 - Every implement or repair brief ends with `pnpm run format` (Prettier is the
   repo's formatter; `pnpm run lint` fails on unformatted code, and delegates
