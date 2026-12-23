@@ -94,10 +94,13 @@ export type ShotSidecar = Omit<ShotEntry, 'video' | 'trace' | 'testId'> & {
   kind: 'shot'
   testId: string
   browser?: BrowserObservation
+  /** Host path of the captured page's recording; never published. */
+  videoSource?: string
 }
 export type ArtifactSidecar = ArtifactEntry & { kind: 'artifact'; retry: number }
 export type Sidecar = ShotSidecar | ArtifactSidecar
-export type TestArtifacts = Map<string, { video: string | null; trace: string | null }>
+/** `videos` maps a sidecar's videoSource to its run-relative file. */
+export type TestArtifacts = Map<string, { videos: Map<string, string>; trace: string | null }>
 
 export function shotKey(spec: string, name: string): string {
   return `${spec.length}:${spec}${name.length}:${name}`
@@ -258,6 +261,11 @@ function validateSidecar(value: unknown, index: number, final: Map<string, numbe
       invalid('invalid durationMs')
     if (typeof sidecar.checked !== 'boolean') invalid('invalid checked')
     if (sidecar.note !== undefined && typeof sidecar.note !== 'string') invalid('invalid note')
+    if (
+      sidecar.videoSource !== undefined &&
+      (typeof sidecar.videoSource !== 'string' || !sidecar.videoSource)
+    )
+      invalid('invalid videoSource')
   } else {
     if (typeof sidecar.contentType !== 'string' || !sidecar.contentType)
       invalid('invalid contentType')
@@ -327,9 +335,10 @@ export function assembleManifest(input: AssembleInput): Manifest {
       const rest = { ...s }
       delete (rest as Partial<Sidecar>).kind
       delete rest.browser
+      delete rest.videoSource
       shots.push({
         ...rest,
-        video: input.artifacts.get(s.testId)?.video ?? null,
+        video: input.artifacts.get(s.testId)?.videos.get(s.videoSource ?? '') ?? null,
         trace: input.artifacts.get(s.testId)?.trace ?? null,
       })
     } else {
