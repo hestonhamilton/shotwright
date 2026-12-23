@@ -1265,6 +1265,39 @@ describe('consumer workflow contract', () => {
     expect(workflow).toContain('runs-on: ${{ fromJSON(inputs.runs-on) }}')
     expect(workflow).toContain('working-directory: ${{ inputs.working-directory }}')
   })
+  it('checks playwright-args in a step before any install, so a rejection skips the shot step', () => {
+    const check = workflow.indexOf('- name: Check Playwright arguments')
+    expect(check).toBeGreaterThan(0)
+    expect(workflow.indexOf('JSON.parse(process.env.PLAYWRIGHT_ARGS_JSON)')).toBeGreaterThan(check)
+    expect(workflow.indexOf('fs.writeFileSync(process.env.ARGS_FILE')).toBeLessThan(
+      workflow.indexOf('- name: Check package directory and manager'),
+    )
+    const rejected = runWorkflowStep('Check Playwright arguments', {
+      RUNNER_TEMP: tempDir(),
+      PLAYWRIGHT_ARGS_JSON: 'not json',
+    })
+    expect(rejected.status).toBe(1)
+    expect(rejected.output).toContain('::error::playwright-args must be a JSON array of strings')
+  })
+  it('hands the checked playwright-args to the shot step', () => {
+    const env = { RUNNER_TEMP: tempDir(), PLAYWRIGHT_ARGS_JSON: '["--grep","x y"]' }
+    expect(runWorkflowStep('Check Playwright arguments', env).status).toBe(0)
+    const shot = runWorkflowStep(
+      'Run shotwright',
+      {
+        ...env,
+        SHOTWRIGHT_RUN_DIR_FILE: path.join(env.RUNNER_TEMP, 'run-dir'),
+        SHOTWRIGHT_MODE: 'consumer',
+        SHOTWRIGHT_CONFIG_PATH: 'shots.config.ts',
+        RECORD_TRACES: 'false',
+        MANAGER: 'npm',
+      },
+      { npm: 'printf "[%s]" "$@"' },
+    )
+    expect(shot.output).toBe(
+      '[exec][--][shotwright][run][--config][shots.config.ts][--][--grep][x y]',
+    )
+  })
   it.each([
     ['consumer', 'always', 0, ''],
     ['self', 'never', 0, ''],
