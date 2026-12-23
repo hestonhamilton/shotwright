@@ -27,8 +27,8 @@ test ordering alone does not provide that skip behavior.
 Use `shot(page, name, { check: async () => { /* verify state */ } })` to run a
 callback before capture. A resolved callback sets `checked: true`; the flag
 records completion, including an empty callback, rather than proving an
-assertion ran. A thrown callback writes no screenshot. Filtered shots do not
-run their callback. The other options are `fullPage`, `clip`, and `locator`.
+assertion ran. A thrown callback writes no screenshot. Since 0.4.0, shots
+filtered out by `--only` run their callback too. The other options are `fullPage`, `clip`, and `locator`.
 `shot()` defaults to `fullPage: true` without `clip` or `locator`, whereas
 Playwright's `page.screenshot()` defaults to the viewport. Equivalent capture
 arguments retain screenshot bytes; compare dimensions when porting old calls.
@@ -163,7 +163,7 @@ consumers. Loading its ESM exports with CommonJS `require('shotwright')` or
 `@playwright/test` dependency remains consumer supplied.
 
 For 0.4.0, the current `engines.node` floor is `>=22.12.0`: Node 20 and
-Node 22.0–22.11 are no longer supported. See the [current install guidance](../README.md#install)
+Node 22.0–22.11 are no longer supported. See the [current install guidance](../README.md#quick-start)
 before upgrading.
 
 ## G1–G13 disposition
