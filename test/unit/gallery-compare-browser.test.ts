@@ -136,6 +136,11 @@ it('opens A, B, and Diff without CSP violations or network requests and leaves n
         'true',
       )
       expect(await page.locator('.pair-controls').isVisible()).toBe(true)
+      expect(await page.locator('[data-viewer-toggle]').isVisible()).toBe(true)
+      expect(await page.locator('[data-viewer-toggle]').isDisabled()).toBe(true)
+      expect(await page.locator('.pair-details').textContent()).toContain(
+        'These screenshots already fit at actual pixels.',
+      )
       await page.locator('[data-pair-mode="swipe"]').click()
       expect(await page.locator('.pair-surface img[src]').count()).toBe(4)
       await page.locator('[data-pair-range]').fill('35')
@@ -204,8 +209,11 @@ it('opens A, B, and Diff without CSP violations or network requests and leaves n
         expect(await page.locator('.inspection-image').getAttribute('src')).toBe(
           await page.locator(`#pair-0-${side}`).getAttribute('src'),
         )
-        expect(await page.locator('[data-viewer-toggle]').isHidden()).toBe(true)
-        expect(await page.locator('.viewer-help').isHidden()).toBe(true)
+        expect(await page.locator('[data-viewer-toggle]').isVisible()).toBe(true)
+        expect(await page.locator('[data-viewer-toggle]').isDisabled()).toBe(true)
+        expect(await page.locator('.viewer-help').innerText()).toBe(
+          'This screenshot already fits at actual pixels.',
+        )
         const styles = await page.locator('.inspection-image').evaluate((image) => {
           const view = image.ownerDocument.defaultView!
           return {
@@ -334,6 +342,7 @@ it('keeps pair geometry, panning, and overlay controls usable at desktop and nar
           }))
         })
       let dimensions = await measure()
+      expect(await page.locator('.pair-details').textContent()).not.toContain('already fit')
       expect(
         Math.abs(dimensions[0]!.image.width / 1200 - dimensions[1]!.image.width / 600),
       ).toBeLessThan(0.01)
@@ -559,6 +568,50 @@ it('fits 1000x700 and 1000x8000 pairs within both panes at mobile and desktop si
       }
       await context.close()
     }
+  } finally {
+    await browser.close()
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+}, 30_000)
+
+it('always gives a reason when Actual pixels is disabled, at every height around the fit boundary', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'shotwright-pair-boundary-'))
+  const browser = await chromium.launch({ headless: true })
+  try {
+    const runs = (['a', 'b'] as const).map((side) => {
+      const dir = path.join(root, side)
+      fs.mkdirSync(path.join(dir, 'shots'), { recursive: true })
+      const image = new PNG({ width: 300, height: 300 })
+      image.data.fill(side === 'a' ? 255 : 128)
+      fs.writeFileSync(path.join(dir, 'shots', 'edge.png'), PNG.sync.write(image))
+      const shots = [makeShot({ name: 'edge', file: 'shots/edge.png' })]
+      fs.writeFileSync(
+        path.join(dir, 'manifest.json'),
+        JSON.stringify(makeManifest({ runId: side, shots })),
+      )
+      return dir
+    })
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    await page.goto(pathToFileURL(generateCompareGallery(runs[0]!, runs[1]!).outputFile).href)
+    await page.locator('[data-viewer-pair-a]').click()
+    await page.locator('#inspection-dialog[data-viewer-state="ready"]').waitFor()
+    await page.locator('[data-pair-mode="swipe"]').click()
+    const toggle = page.locator('[data-viewer-toggle]')
+    const states = new Set<boolean>()
+    for (let height = 700; height >= 480; height -= 8) {
+      await page.setViewportSize({ width: 390, height })
+      await toggle.evaluate(
+        (element) =>
+          new Promise((done) =>
+            element.ownerDocument.defaultView!.requestAnimationFrame(() => done(null)),
+          ),
+      )
+      const disabled = await toggle.isDisabled()
+      const explained = (await page.locator('.pair-details').textContent())!.includes('already fit')
+      expect({ height, disabled, explained }).toEqual({ height, disabled, explained: disabled })
+      states.add(disabled)
+    }
+    expect(states.size).toBe(2)
   } finally {
     await browser.close()
     fs.rmSync(root, { recursive: true, force: true })

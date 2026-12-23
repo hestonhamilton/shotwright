@@ -543,7 +543,7 @@ describe('gallery browser behavior', () => {
         'Shot, spec, or test title',
       )
       expect(await page.locator('.keyboard').isHidden()).toBe(true)
-      expect(await page.locator('body').innerText()).not.toContain('Original queued')
+      expect(await page.locator('body').innerText()).not.toContain('Preview not loaded yet')
       expect(await page.locator('.placeholder-copy').first().textContent()).toContain(
         'Original available to download',
       )
@@ -553,6 +553,118 @@ describe('gallery browser behavior', () => {
       await expectFocus(page, facts.locator('summary'))
       await page.keyboard.press(viewport.width === 320 ? 'Enter' : 'Space')
       expect(await facts.locator('dt:visible').count()).toBe(10)
+      await context.close()
+    }
+  })
+
+  it('keeps the first screenshot in the phone view with a mixed run line and a video', async () => {
+    const runDir = path.join(root, 'mixed-run')
+    const shot = makeShot({
+      spec: 'home.shots.ts',
+      file: 'shots/home.png',
+      video: 'videos/home.webm',
+    })
+    const statuses = [
+      ...Array.from({ length: 40 }, () => 'passed' as const),
+      'failed' as const,
+      ...Array.from({ length: 2 }, () => 'timedOut' as const),
+      ...Array.from({ length: 3 }, () => 'skipped' as const),
+    ]
+    const manifest = makeManifest({ runId: 'mixed-run', status: 'failed', shots: [shot] })
+    manifest.tests = statuses.map((status, index) => ({
+      id: `test-${index}`,
+      title: `test ${index}`,
+      titlePath: [`test ${index}`],
+      spec: 'home.shots.ts',
+      project: 'chromium',
+      status,
+      retry: 0,
+      durationMs: 1,
+    }))
+    fs.mkdirSync(path.join(runDir, 'shots'), { recursive: true })
+    fs.mkdirSync(path.join(runDir, 'videos'))
+    fs.writeFileSync(path.join(runDir, shot.file), uniquePng(8))
+    fs.writeFileSync(path.join(runDir, shot.video!), 'video')
+    fs.writeFileSync(path.join(runDir, 'manifest.json'), JSON.stringify(manifest))
+    const url = pathToFileURL(generateGallery(runDir).galleryPath).href
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 320, height: 640 },
+    ]) {
+      const page = await browser.newPage({ viewport })
+      try {
+        await page.goto(url)
+        expect(await page.locator('.status .badge').first().textContent()).toContain(
+          '40 passed · 1 failed · 2 timed out · 3 skipped',
+        )
+        expect(await page.locator('.spec-head a').count()).toBe(1)
+        const media = (await page.locator('.card .media').first().boundingBox())!
+        expect(Math.min(media.y + media.height, viewport.height) - media.y).toBeGreaterThanOrEqual(
+          120,
+        )
+      } finally {
+        await page.close()
+      }
+    }
+  })
+
+  it('gives phone filter chips a full-width scrolling row with the counter above it', async () => {
+    const runDir = path.join(root, 'chips')
+    const shots = [
+      [320, 568, 2],
+      [390, 844, 3],
+      [768, 1024, 2],
+      [1280, 800, 1],
+      [1440, 960, 2],
+      [2560, 1440, 1],
+    ].map(([width, height, deviceScaleFactor], index) =>
+      makeShot({
+        name: `shot-${index}`,
+        file: `shots/shot-${index}.png`,
+        viewport: { width: width!, height: height! },
+        deviceScaleFactor: deviceScaleFactor!,
+      }),
+    )
+    fs.mkdirSync(path.join(runDir, 'shots'), { recursive: true })
+    for (const shot of shots) fs.writeFileSync(path.join(runDir, shot.file), uniquePng(7))
+    fs.writeFileSync(
+      path.join(runDir, 'manifest.json'),
+      JSON.stringify(makeManifest({ runId: 'chips', shots })),
+    )
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    try {
+      await page.goto(pathToFileURL(generateGallery(runDir).galleryPath).href)
+      const layout = await page.locator('.chips').evaluate((chips) => {
+        const document = chips.ownerDocument
+        const style = (element: typeof chips) => document.defaultView!.getComputedStyle(element)
+        const row = chips.getBoundingClientRect()
+        const counter = document.querySelector('#result-count')!.getBoundingClientRect()
+        const search = document.querySelector('#search')!.getBoundingClientRect()
+        const boxes = Array.from(chips.querySelectorAll('.chip'), (chip) =>
+          (chip as typeof chips).getBoundingClientRect(),
+        )
+        return {
+          chipCount: boxes.length,
+          oneRow: new Set(boxes.map((box) => box.top)).size,
+          rowInset: search.width - row.width,
+          clearOfCounter: boxes.every((box) => box.top >= counter.bottom),
+          chipOverflow: chips.scrollWidth - chips.clientWidth,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          position: style(document.querySelector('.controls')!).position,
+        }
+      })
+      expect(layout.chipCount).toBeGreaterThanOrEqual(6)
+      expect(layout.oneRow).toBe(1)
+      expect(Math.abs(layout.rowInset)).toBeLessThanOrEqual(1)
+      expect(layout.clearOfCounter).toBe(true)
+      expect(layout.chipOverflow).toBeGreaterThan(0)
+      expect(layout.pageOverflow).toBeLessThanOrEqual(0)
+      expect(layout.position).toBe('sticky')
+      const last = page.locator('.chip').last()
+      await last.click()
+      expect(await last.getAttribute('aria-pressed')).toBe('true')
+    } finally {
       await context.close()
     }
   })
@@ -603,8 +715,11 @@ describe('gallery browser behavior', () => {
       surfaceBox!.y + surfaceBox!.height / 2,
       0,
     )
-    expect(await page.locator('[data-viewer-toggle]').isHidden()).toBe(true)
-    expect(await page.locator('.viewer-help').isHidden()).toBe(true)
+    expect(await page.locator('[data-viewer-toggle]').isVisible()).toBe(true)
+    expect(await page.locator('[data-viewer-toggle]').isDisabled()).toBe(true)
+    expect(await page.locator('.viewer-help').innerText()).toBe(
+      'This screenshot already fits at actual pixels.',
+    )
     expect(
       await image.evaluate(
         (element) => element.ownerDocument.defaultView!.getComputedStyle(element).cursor,
@@ -613,9 +728,9 @@ describe('gallery browser behavior', () => {
     await image.click()
     expect(await image.evaluate((element) => element.classList.contains('actual'))).toBe(false)
     await page.setViewportSize({ width: 180, height: 250 })
-    await page.locator('[data-viewer-toggle]:visible').waitFor()
+    await page.locator('[data-viewer-toggle]:enabled').waitFor()
     expect(await page.locator('[data-viewer-toggle]').isVisible()).toBe(true)
-    expect(await page.locator('.viewer-help').isVisible()).toBe(true)
+    expect(await page.locator('.viewer-help').innerText()).toContain('Click the image to zoom')
     expect(
       await image.evaluate(
         (element) => element.ownerDocument.defaultView!.getComputedStyle(element).cursor,
@@ -1107,7 +1222,7 @@ describe('gallery browser behavior', () => {
     expect(await tallCard.locator('.overview-image').count()).toBe(0)
     expect(await mediaTextState(tallCard.locator('.media'))).toEqual({
       placeholderVisibility: 'visible',
-      visibleText: ['Original queued · 24×96 intrinsic pixels'],
+      visibleText: ['Preview not loaded yet · 24×96 pixels'],
       visibleTextIntersectingImage: 0,
     })
     await tallCard.locator('.media').click()
@@ -1135,7 +1250,7 @@ describe('gallery browser behavior', () => {
     })
     expect(await mediaTextState(noScriptTallCard.locator('.media'))).toEqual({
       placeholderVisibility: 'visible',
-      visibleText: ['Original available to download · 24×96 intrinsic pixels'],
+      visibleText: ['Original available to download · 24×96 pixels'],
       visibleTextIntersectingImage: 0,
     })
     expect(await noScriptTallCard.locator('a[data-original]').getAttribute('download')).toBe(
