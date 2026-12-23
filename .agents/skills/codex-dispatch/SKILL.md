@@ -1,6 +1,6 @@
 ---
 name: codex-dispatch
-description: Which Codex model and effort to dispatch with — the default is gpt-6-sol at its own medium effort, so omit --model/--effort unless the task calls for luna, astra or a different effort; read before any codex-jobs dispatch that is about to pass those flags.
+description: Which Codex model and effort to dispatch with — the default is gpt-6.1-terra at medium effort, set in the config, so omit --model/--effort unless the task calls for luna, sol, astra or a different effort; read before any codex-jobs dispatch that is about to pass those flags.
 ---
 
 # codex-dispatch
@@ -11,24 +11,28 @@ briefs or other skills.
 
 ## Default
 
-Every Codex home sets `model = "gpt-6-sol"` and no effort override, so a plain
-dispatch is already the everyday choice:
+Every Codex home sets `model = "gpt-6.1-terra"` and
+`model_reasoning_effort = "medium"`, so a plain dispatch is already the everyday
+choice:
 
 ```
-.agents/skills/codex-jobs/scripts/codex-job.sh dispatch --write "<prompt>"   # gpt-6-sol, medium
+.agents/skills/codex-jobs/scripts/codex-job.sh dispatch --write "<prompt>"   # gpt-6.1-terra, medium
 ```
 
 Pass `--model` or `--effort` only when a row below says so.
 
 ## Models
 
-| Shortcut | Model | Default effort | Levels | Use for |
-|---|---|---|---|---|
-| `luna` | gpt-6-luna | medium | low → max | High-volume, well-specified or mechanical work: renames, boilerplate, simple test fixes, running checks and summarising them, parallel fan-out lanes. |
-| `sol` | gpt-6-sol | medium | low → ultra | Implementation, debugging, research docs and code review. The default. |
-| `astra` | gpt-6-astra | **low** | low → ultra | The hardest problems: tricky diagnoses, cross-cutting design, a slice sol already failed. Its default is low, so raise `--effort` for deep reasoning. |
+| Model | Default effort | Levels | Use for |
+|---|---|---|---|
+| `gpt-6-luna` | medium | low → max | High-volume, well-specified or mechanical work: renames, boilerplate, simple test fixes, running checks and summarising them, parallel fan-out lanes. |
+| `gpt-6.1-terra` | low (the config raises it to medium) | low → ultra | Implementation, debugging, research docs and code review. The default. |
+| `gpt-6.2-sol` | **low** | low → ultra | Work where a miss is expensive: root causes, cross-file refactors, migrations. Pass `--effort high`. |
+| `gpt-6.2-astra` | **low** | low → ultra | The last resort: a slice sol already failed. |
 
-`--model` accepts the shortcut or the full slug.
+Pass the full slug to `--model`: the companion's only shortcut is `spark`, and
+any other name goes to Codex unchanged. The levels come from `scripts/models.sh`
+(below); rerun it when a newer model appears.
 
 ## Effort
 
@@ -46,16 +50,18 @@ Pass `--model` or `--effort` only when a row below says so.
   codex-acct usage
   ```
 
-  Continue a limit-killed run on the other account from the diff it left,
-  never from scratch (`/delegated-orchestrator` → Drain both accounts).
+  Continue a limit-killed run on another account from the diff it left,
+  never from scratch (`/delegated-orchestrator` → Drain every account).
 
 ## Accounts and sandbox
 
-- Homes: `~/.codex` (`<account>`, the default) and `~/.codex-accounts/<account>`. Each
-  keeps a **hand-mirrored** `[sandbox_workspace_write]` table with
-  `network_access = true` and the pnpm store as a writable root; without the
-  table a `--write` task runs with no network and cannot `pnpm install`. Edit
-  one, mirror the other.
+- Each account has its own home folder, passed as `CODEX_HOME=<account home>`;
+  unset, Codex uses `~/.codex`. `codex-acct list` shows the accounts on this
+  machine. Their real names and folders are in `local/codex-accounts.md` in the
+  main checkout, which is gitignored: never write them in a committed file.
+- Every home needs the same `[sandbox_workspace_write]` table, with
+  `network_access = true`; without the table a `--write` task runs with no network and cannot `pnpm install`.
+  `codex-acct doctor` reports a home that differs.
 - A long-lived broker pins the account per cwd and reads `config.toml` only
   when it starts. An inline `CODEX_HOME=` on dispatch does **not** override a
   live broker. Check which home the broker carries and restart it only when no
@@ -73,5 +79,5 @@ Pass `--model` or `--effort` only when a row below says so.
   (read-only, seconds) before editing this table or a config default:
 
   ```
-  CODEX_HOME=~/.codex codex exec --skip-git-repo-check -s read-only -m gpt-6-sol "Reply with the single word ok"
+  CODEX_HOME=<account home> codex exec --skip-git-repo-check -s read-only -m gpt-6.1-terra "Reply with the single word ok"
   ```

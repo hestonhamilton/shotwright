@@ -1,6 +1,6 @@
 ---
 name: delegated-orchestrator
-description: Run a session as a pure orchestrator — push every research/implementation slice to the two Codex accounts until their limits drain, then to Claude subagents by effort level; keep Claude as impartial reviewer; gate each R/P/I/V transition behind a redteam. Use to start an autonomous work session, or when told to "orchestrate", "delegate", "use both Codex accounts", or "stay the reviewer".
+description: Run a session as a pure orchestrator — push every research/implementation slice to the Codex accounts until their limits drain, then to Claude subagents by effort level; keep Claude as impartial reviewer; gate each R/P/I/V transition behind a redteam. Use to start an autonomous work session, or when told to "orchestrate", "delegate", "use every Codex account", or "stay the reviewer".
 ---
 
 # delegated-orchestrator
@@ -25,8 +25,8 @@ and a re-dispatch is cheaper than a self-review.
 
 ## Who does the work: Codex first, then Claude by effort
 
-1. **Codex** (`/codex-jobs`, model/effort per `/codex-dispatch`) until both
-   accounts are walled.
+1. **Codex** (`/codex-jobs`, model/effort per `/codex-dispatch`) until every
+   account is walled.
 2. **Claude subagents** once Codex is drained — same briefs, same review:
    - `Explore` for read-only grounding surveys.
    - `general-purpose` with `model: opus` for research docs, plans, redteams,
@@ -38,10 +38,11 @@ and a re-dispatch is cheaper than a self-review.
 
 Working solo is the thing that needs a reason, not delegating.
 
-## Drain both accounts
+## Drain every account
 
-Two Codex homes exist: `<account>` (`~/.codex`, the OS default) and `<account-2>`
-(`~/.codex-accounts/<account>`). Capacity is the budget; spend it.
+Each Codex account has its own home folder (`CODEX_HOME=<account home>`);
+`codex-acct list` shows them. The real names and folders are in the gitignored
+`local/codex-accounts.md` of the main checkout. Capacity is the budget; spend it.
 
 ```
 codex-acct                      # which account this shell is on
@@ -55,16 +56,16 @@ codex-acct pick                 # the account the tier waterfall would choose no
 - **Switching is a broker restart, not an env var.** The companion keeps one
   long-lived `app-server-broker` per cwd that reads `CODEX_HOME` once at
   spawn. Confirm no job is running on this cwd (`codex-job.sh status --all`),
-  then `codex-acct restart`, then dispatch with `CODEX_HOME=<home>` set on the
+  then `codex-acct restart`, then dispatch with `CODEX_HOME=<account home>` set on the
   `codex-job.sh dispatch` call; the respawned broker inherits it. One cwd
-  carries one account at a time. To drain both at once, give the second
+  carries one account at a time. To drain two at once, give each
   account its own cwd with `CODEX_JOB_ROOT=<bead worktree>` (`/codex-jobs`).
 - `usage` reads each account's own token, so it can report an expired token
   for an account that is healthy. Treat that as "unknown", switch once, retry.
-- Both homes carry a hand-mirrored `[sandbox_workspace_write]` table. The
-  writable root of a `--write` task is the cwd the wrapper runs from (the
-  primary checkout), which contains every `<bead-id>/` worktree; `.git` stays
-  read-only, so **the orchestrator commits**, never the delegate.
+- Every home needs the same `[sandbox_workspace_write]` table
+  (`/codex-dispatch`). The writable root of a `--write` task is the cwd the
+  wrapper runs from (the primary checkout), which contains every
+  `worktrees/<bead-id>/` worktree; `.git` stays read-only, so **the orchestrator commits**, never the delegate.
 
 ## Dispatching
 
@@ -74,9 +75,8 @@ Every Codex call goes through `.agents/skills/codex-jobs/scripts/codex-job.sh`
 subagent on the run and cannot poll.
 
 Write the prompt so it survives having no conversation context: bead id, the
-worktree directory (relative to the repo root — the delegate's cwd is the
-primary checkout) and the rule that nothing outside it is touched, the phase
-contract (research = no `src/` edits; implement = code against the committed
+worktree directory (relative to the delegate's cwd: the primary checkout, or
+`CODEX_JOB_ROOT` when set) and the rule that nothing outside it is touched, the phase contract (research = no `src/` edits; implement = code against the committed
 plan, step numbers quoted), the acceptance criteria verbatim, `file:line` for
 every claim, "flag a wrong premise rather than build on one", and "do not run
 `git commit`, `git push`, `bd close` or any `bd` write".
