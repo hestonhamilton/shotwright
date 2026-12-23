@@ -400,6 +400,47 @@ describe('ShotwrightReporter gallery publication', () => {
     expect(fs.readlinkSync(path.join(outputDir, 'latest'))).toBe(prior.runId)
   })
 
+  it('publishes no host path when an attachment copy or a test fails', async () => {
+    const outputDir = tmpDir(),
+      run = prepareRun(outputDir),
+      missing = path.join(outputDir, 'gone.txt')
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubEnv('SHOTWRIGHT_RUN_DIR', run.runDir)
+    const reporter = new ShotwrightReporter()
+    reporter.onBegin({ version: '1.62.0' } as FullConfig)
+    reporter.onTestEnd(
+      {
+        id: 'test-id',
+        title: 'fails',
+        location: { file: 'shots/home.shots.ts' },
+        parent: { project: () => ({ testDir: 'shots', name: 'shots' }) },
+      } as never,
+      {
+        status: 'failed',
+        retry: 0,
+        duration: 1,
+        error: { message: `ENOENT: no such file or directory, open '${process.cwd()}/data.json'` },
+        attachments: [{ name: 'log', contentType: 'text/plain', path: missing }],
+      } as never,
+    )
+    await expect(reporter.onEnd({ status: 'failed' } as FullResult)).rejects.toThrow(
+      'evidence publication failed',
+    )
+    const published = ['manifest.json', 'gallery.html'].map((file) =>
+      fs.readFileSync(path.join(run.runDir, file), 'utf8'),
+    )
+    for (const text of published)
+      for (const host of [outputDir, process.cwd(), os.homedir()]) expect(text).not.toContain(host)
+    const manifest = JSON.parse(published[0]!)
+    expect(manifest.publication.evidence.error).toMatch(
+      /^failures\/home\/(fails-[0-9a-f]{12})\/log\.txt: ENOENT: .*gone\.txt' -> 'failures\/home\/\1\/log\.txt'$/,
+    )
+    expect(manifest.tests[0].error.message).toBe(
+      "ENOENT: no such file or directory, open 'data.json'",
+    )
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining(missing))
+  })
+
   it('leaves a malformed sidecar run incomplete and cleans staging', async () => {
     const outputDir = tmpDir(),
       run = prepareRun(outputDir)

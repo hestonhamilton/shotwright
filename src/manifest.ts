@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { SIDECAR_DIR } from './runs.js'
 
@@ -67,6 +68,33 @@ export interface BrowserObservation {
 }
 export interface ProjectBrowser extends BrowserObservation {
   project: string
+}
+/**
+ * Error text for the published files, which leave the machine: host paths become
+ * relative to the run or project, `~` or `<tmp>`. A file elsewhere that a file
+ * system error names keeps only its base name.
+ * shortcut: any other text naming a path outside those folders is kept, because it
+ * cannot be told from a URL path; widen this if one shows up.
+ */
+export function publishedError(error: unknown, runDir: string): string {
+  let text = error instanceof Error ? error.message : String(error)
+  for (const [root, inside, bare] of [
+    [path.resolve(runDir), '', '.'],
+    [process.cwd(), '', '.'],
+    [os.tmpdir(), '<tmp>/', '<tmp>'],
+    [os.homedir(), '~/', '~'],
+  ] as const) {
+    if (path.dirname(root) === root) continue
+    const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    text = text
+      .replace(new RegExp(`(?<![\\w.-])${escaped}[\\\\/]`, 'g'), inside)
+      .replace(new RegExp(`(?<![\\w.-])${escaped}(?![\\w.-])`, 'g'), bare)
+  }
+  if (!/\bE[A-Z\d]+: /.test(text)) return text
+  return text.replace(
+    /'(?:[A-Za-z]:)?[\\/][^']*'/g,
+    (quoted) => `'${path.basename(quoted.slice(1, -1))}'`,
+  )
 }
 export interface PublicationResult {
   ok: boolean
