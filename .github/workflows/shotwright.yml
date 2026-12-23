@@ -86,6 +86,32 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.x
+      - name: Check Playwright arguments
+        working-directory: .
+        env:
+          PLAYWRIGHT_ARGS_JSON: ${{ inputs.playwright-args }}
+        run: |
+          set -euo pipefail
+          args_file="$RUNNER_TEMP/shotwright-playwright-args"
+          ARGS_FILE="$args_file" node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          let args
+          try { args = JSON.parse(process.env.PLAYWRIGHT_ARGS_JSON) } catch { /* reported below */ }
+          if (!Array.isArray(args) || args.some((arg) => typeof arg !== 'string')) {
+            console.error('::error::playwright-args must be a JSON array of strings')
+            process.exit(1)
+          }
+          const controlIndex = args.findIndex((arg) => /[\u0000-\u001f\u007f]/.test(arg))
+          if (controlIndex !== -1) {
+            console.error('::error::playwright-args[' + controlIndex + '] contains a control character')
+            process.exit(1)
+          }
+          if (args.some((arg) => /^(--(config|trace|reporter|output)(=|$)|-x*c)/.test(arg))) {
+            console.error('::error::playwright-args cannot override config, trace, reporter or output; set the config with config-path')
+            process.exit(1)
+          }
+          fs.writeFileSync(process.env.ARGS_FILE, Buffer.concat(args.map((arg) => Buffer.from(`${arg}\0`))))
+          NODE
       - name: Check package directory and manager
         id: package
         working-directory: .
@@ -175,7 +201,6 @@ jobs:
         env:
           SHOTWRIGHT_MODE: ${{ inputs.mode }}
           SHOTWRIGHT_CONFIG_PATH: ${{ inputs.config-path }}
-          PLAYWRIGHT_ARGS_JSON: ${{ inputs.playwright-args }}
           RECORD_TRACES: ${{ inputs.traces }}
           MANAGER: ${{ steps.package.outputs.manager }}
           SHOTWRIGHT_RUN_DIR_FILE: ${{ runner.temp }}/shotwright-run-dir-${{ github.run_id }}-${{ github.run_attempt }}
@@ -187,21 +212,6 @@ jobs:
           set -euo pipefail
           rm -f "$SHOTWRIGHT_RUN_DIR_FILE"
           args_file="$RUNNER_TEMP/shotwright-playwright-args"
-          ARGS_FILE="$args_file" node --input-type=module <<'NODE'
-          import fs from 'node:fs'
-          const args = JSON.parse(process.env.PLAYWRIGHT_ARGS_JSON)
-          if (!Array.isArray(args) || args.some((arg) => typeof arg !== 'string')) throw new Error('playwright-args must be a JSON array of strings')
-          const controlIndex = args.findIndex((arg) => /[\u0000-\u001f\u007f]/.test(arg))
-          if (controlIndex !== -1) {
-            console.error('::error::playwright-args[' + controlIndex + '] contains a control character')
-            process.exit(1)
-          }
-          if (args.some((arg) => /^(--(config|trace|reporter|output)(=|$)|-x*c)/.test(arg))) {
-            console.error('::error::playwright-args cannot override config, trace, reporter or output; set the config with config-path')
-            process.exit(1)
-          }
-          fs.writeFileSync(process.env.ARGS_FILE, Buffer.concat(args.map((arg) => Buffer.from(`${arg}\0`))))
-          NODE
           mapfile -d '' -t args < "$args_file"
           trace_args=()
           if [ "$RECORD_TRACES" = true ]; then trace_args=(--trace); fi

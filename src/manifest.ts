@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { SIDECAR_DIR } from './runs.js'
 
@@ -67,6 +68,49 @@ export interface BrowserObservation {
 }
 export interface ProjectBrowser extends BrowserObservation {
   project: string
+}
+const FILE_ERROR = new RegExp(`\\b(?:${Object.keys(os.constants.errno).join('|')})\\b`)
+/** The folder as given and with symlinks resolved; error text can hold either. */
+function spellings(folder: () => string): string[] {
+  const found: string[] = []
+  try {
+    found.push(path.resolve(folder()))
+    found.push(fs.realpathSync(found[0]!))
+  } catch {
+    // No such folder, or os.homedir() found none: a run must still publish.
+  }
+  return found
+}
+/**
+ * Error text for the published files, which leave the machine: host paths become
+ * relative to the run or project, `~` or `<tmp>`. A path elsewhere in a file
+ * system error keeps only its base name.
+ * shortcut: any other text naming a path outside those folders is kept, because it
+ * cannot be told from a URL path, and a route under a project at `/app` is
+ * shortened like a file; revisit if either shows up.
+ */
+export function publishedError(error: unknown, runDir: string): string {
+  let text = error instanceof Error ? error.message : String(error)
+  for (const [folder, inside, bare] of [
+    [() => runDir, '', '.'],
+    [() => process.cwd(), '', '.'],
+    [() => os.tmpdir(), '<tmp>/', '<tmp>'],
+    [() => os.homedir(), '~/', '~'],
+  ] as const)
+    for (const root of spellings(folder)) {
+      if (path.dirname(root) === root) continue
+      const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      text = text
+        .replace(new RegExp(`(?<![\\w.-])${escaped}[\\\\/]`, 'g'), inside)
+        .replace(new RegExp(`(?<![\\w.-])${escaped}(?![\\w.-])`, 'g'), bare)
+    }
+  if (!FILE_ERROR.test(text)) return text
+  return text
+    .replace(
+      /'((?:[A-Za-z]:)?[\\/].*?)'(?=[\s,;:)]|$)/g,
+      (_, file: string) => `'${path.basename(file)}'`,
+    )
+    .replace(/(?<=\s)(?:[A-Za-z]:)?[\\/]\S+/g, (file) => path.basename(file))
 }
 export interface PublicationResult {
   ok: boolean
