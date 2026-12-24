@@ -1,5 +1,36 @@
 # shotwright
 
+## 0.9.0
+
+### Minor Changes
+
+- a41f10f: The reusable workflow now rejects `--config` and `-c` in `playwright-args`, because they silently replaced the config named by `config-path`. If you pass one there, move the path to `config-path`.
+
+### Patch Changes
+
+- 914558d: The reusable workflow checks `playwright-args` before it installs anything. Rejected arguments no longer add a second error about a missing run directory.
+- b4073fc: The compare page now leads with counts per state and mentions the gate only under `--fail-on-change` or `--strict`.
+- 58fcd27: A failed run now says that the `.pw/` paths Playwright printed are temporary and names the `failures/` folder that keeps the failure files.
+- 275af8b: The gallery uses plainer wording for unloaded previews and browser details, and links to videos and traces only when a spec has them. Actual pixels stays visible but disabled when a screenshot already fits, and disabled viewer buttons look disabled.
+- 74dd4ab: The gallery run pill now counts tests per status, so skipped tests no longer read as failures. On phones the filter chips get the full width of the page and the shot counter moves up beside the search label.
+- 914558d: Error text in the published manifest and gallery no longer shows where your home, project, run or temporary folder is on your machine. When an attachment cannot be copied, the gallery cannot be written or a test fails, paths in those folders now start from the run or project, `~` or `<tmp>`. A file system error about a file anywhere else keeps only the file name. The terminal still shows full paths.
+- a11cb84: Rewrite the README as a short guide to installing shotwright, writing a walkthrough and reviewing the result. The detailed reference and the CI inputs now have their own pages in the repository.
+- 06ef9dd: The shipped shots skill now says that `shots:gallery --lan` withholds trace downloads unless you add `--include-traces`.
+- 7a2ae6d: Stop `shotwright init` from proposing `SKILL.md.new` again after you have merged the current skill template. The skill now ends with a `shotwright-template` marker line; keep it when you merge. A newer template is still proposed, and `SKILL.md` is never overwritten.
+- 2579486: Swipe mode in the A/B dialog now shows a divider line and labels the halves B and A. A label shows only while its side is in view, and the line stays visible in high-contrast mode.
+- 68e70b2: The meaning of manifest `flags.trace` changed: it now says whether the run holds
+  at least one recorded trace, not whether shotwright's `--trace` flag was typed.
+  The gallery fact is now `Traces recorded: Yes/No`.
+- 9e28413: With `--video`, a shot now links the recording of the page it was taken on. When
+  a test records several pages, every recording is kept instead of the last one
+  overwriting the others.
+
+  Some shots lose a link. Shots of pages from `browser.newContext()` lose the wrong
+  video link they had, because shotwright does not record those pages. With a remotely
+  connected browser, all shots lose their video link, because Playwright does not say
+  which recording belongs to which page.
+- a41f10f: The reusable workflow reports failures more clearly and leaves a shared browser cache alone. An unknown `mode` now fails in the first step, before anything is installed. When an install step fails, the job no longer adds a second error about a missing run directory. When Chromium fails to install twice, the error points to the log instead of always blaming the Ubuntu archive. `~/.cache/ms-playwright` is now cleared only in `self` mode, so a run no longer wipes a self-hosted runner's browser cache.
+
 ## 0.8.2
 
 ### Patch Changes
