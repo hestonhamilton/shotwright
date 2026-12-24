@@ -1,6 +1,6 @@
 # ADR 0020 — The repository is recreated from rewritten history before the flip
 
-- **Status:** accepted; amended 2026-10-05 (see *Amendment* below)
+- **Status:** accepted; amended 2026-10-05 and 2026-12-24 (see below)
 - **Date:** 2026-10-05
 - **Bead:** `shotwright-746.18.6.1`; amendment `shotwright-746.18.31`
 - **Phase the decision landed in:** I
@@ -114,3 +114,8 @@ the check fails on any that do.
 list only proves the list was applied. The question the decision asks is
 "what can a reader reach", and that is answered by enumerating reachable
 content, not by searching for known strings.
+
+## Amendment — 2026-12-24
+
+Later maintenance of the history is done in place, without recreating the
+repository. Commit hashes noted before this date may not resolve.
