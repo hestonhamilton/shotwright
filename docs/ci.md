@@ -174,7 +174,11 @@ See Playwright's [web server](https://playwright.dev/docs/test-webserver) page.
 ### b. Write your own job
 
 Use this when you need setup that `webServer` cannot do. This example uses npm
-and expects a `build` script and a Compose file serving port 3000. Pair it with
+and expects a `build` script and a Compose file serving port 3000. Give the
+service on that port a
+[`healthcheck`](https://docs.docker.com/reference/compose-file/services/#healthcheck):
+without one, `docker compose up --wait` returns once the container is running,
+and the shots can start before your app answers. Pair the job with
 the config under [Secrets](#secrets): setting `SHOTWRIGHT_BASE_URL` stops the
 config from starting a second server.
 
