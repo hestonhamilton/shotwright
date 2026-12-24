@@ -1,0 +1,12 @@
+{
+  "name": "ci-proof-own-job",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "mkdir -p dist && cp server.mjs dist/server.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "shotwright": "0.9.0"
+  }
+}

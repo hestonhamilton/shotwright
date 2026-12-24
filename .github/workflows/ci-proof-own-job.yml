@@ -1,0 +1,45 @@
+name: CI proof own job
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ci-proof/own-job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: ci-proof/own-job/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: docker compose up --build --wait
+      - run: npm exec -- playwright install --with-deps chromium
+      - name: Run shotwright
+        env:
+          SHOTWRIGHT_BASE_URL: http://localhost:3000
+        run: npm exec -- shotwright run --run-dir-file "$RUNNER_TEMP/shotwright-run-dir" -- --workers=1
+      - name: Find the run directory
+        id: run
+        if: ${{ !cancelled() }}
+        run: |
+          file="$RUNNER_TEMP/shotwright-run-dir"
+          if [ -s "$file" ]; then echo "dir=$(cat "$file")" >> "$GITHUB_OUTPUT"; fi
+      - name: Upload the run
+        if: ${{ !cancelled() && steps.run.outputs.dir != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shotwright-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.run.outputs.dir }}
+          retention-days: 7
