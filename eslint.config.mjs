@@ -32,6 +32,19 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  // Type-aware, so src/ only. The browser script in src/gallery/viewer.ts is a string,
+  // which ESLint does not read.
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.d.ts'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+    },
+  },
   // Must be last: turns off every ESLint rule that conflicts with Prettier.
   prettier,
 )
