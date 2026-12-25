@@ -435,6 +435,35 @@ await check('lockfile reader accepts schema 9.0 and quoted scoped keys', () => {
   assert.equal(readPnpmLockPackageCount(lockfile("'@scope/name@1.0.0'")), 1)
 })
 
+await check('a two-document lockfile is read from its last document', () => {
+  const boot = lockfile('boot-package@1.0.0', { dependencies: { 'boot-package': '1.0.0' } })
+  const project = lockfile("safe-package@1.0.0: {}\n  'other@1.0.0'", {
+    dependencies: { 'safe-package': '1.0.0' },
+  })
+  const both = `---\n${boot}\n---\n${project}`
+  assert.equal(readPnpmLockPackageCount(both), 2)
+  assert.deepEqual(
+    validateRuntimePackage('{"dependencies":{"safe-package":"^1.0.0"}}', {
+      allowlist: 'safe-package@1.0.0\n',
+      lockfile: both,
+    }),
+    ['safe-package 1.0.0'],
+  )
+})
+
+await check('the scanner is handed only the project document', () => {
+  const currentLock = `---\n${lockfile('boot-package@1.0.0')}\n---\n${lockfile()}`
+  return withProject({ currentLock }, async (project) => {
+    const seen = []
+    const fake = fakeExecutor([])
+    await runFixtureGate(project, async (call) => {
+      if (call.target === 'current') seen.push(await readFile(lockfileArg(call), 'utf8'))
+      return fake(call)
+    })
+    assert.deepEqual(seen, [`\n${lockfile()}`])
+  })
+})
+
 for (const [name, text] of [
   ['wrong schema', lockfile().replace("'9.0'", "'8.0'")],
   ['empty package map', lockfile().replace('  safe-package@1.0.0: {}\n', '')],
