@@ -39,17 +39,6 @@ repos:
     hooks:
       - id: actionlint
 
-  # The repo's own ESLint from node_modules, so the hook and CI use the version in
-  # pnpm-lock.yaml. Needs `pnpm install`; CI runs the same script in the verify job.
-  - repo: local
-    hooks:
-      - id: eslint
-        name: eslint
-        language: system
-        entry: node scripts/ci/eslint.mjs
-        files: \.(ts|js|mjs)$|^(package\.json|pnpm-lock\.yaml|tsconfig\.json)$
-        pass_filenames: false
-
   # Rejects AI attribution in the final commit message, whatever wrote it. pygrep fails on any
   # matching line; the lookahead skips git's comment lines. Same markers as the Claude scaffold's
   # commit-msg hook, moved into pre-commit's commit-msg stage.
