@@ -241,12 +241,18 @@ function unquoteLockKey(raw) {
   return /^'.*'$/.test(raw) ? raw.slice(1, -1).replaceAll("''", "'") : raw
 }
 
+// pnpm 12 writes its own boot document first; the project is the last non-empty one.
+function projectLockDocument(text) {
+  const documents = text.replaceAll('\r\n', '\n').split(/^---$/m)
+  return documents.filter((document) => document.trim() !== '').at(-1) ?? ''
+}
+
 // Reads what the root importer's `dependencies` resolve to and the dependency
 // edges of every snapshot, from a pnpm 9.0-schema lockfile. Only the shapes pnpm
 // writes are accepted; anything else leaves an entry unresolved, and an
 // unresolved entry fails the gate rather than passing it.
 export function readPnpmRuntimeGraph(text) {
-  const lines = text.replaceAll('\r\n', '\n').split('\n')
+  const lines = projectLockDocument(text).split('\n')
   const importersAt = lines.indexOf('importers:')
   const snapshotsAt = lines.indexOf('snapshots:')
   if (importersAt < 0 || snapshotsAt < 0) {
@@ -433,7 +439,7 @@ export function validateRuntimePackage(text, { allowlist = '', lockfile = null }
 }
 
 export function readPnpmLockPackageCount(text) {
-  const lines = text.replaceAll('\r\n', '\n').split('\n')
+  const lines = projectLockDocument(text).split('\n')
   const versions = lines.filter((line) => line.startsWith('lockfileVersion:'))
   if (versions.length !== 1 || versions[0] !== "lockfileVersion: '9.0'") {
     throw new GateError(
@@ -851,6 +857,9 @@ export async function runGate({
     const cacheDir = join(work, 'fresh-cache')
     await writeFile(emptyConfig, '# Deliberately empty: the canary is never excepted.\n')
     await mkdir(cacheDir)
+    // OSV-Scanner reads only the first document, so hand it the project's alone.
+    const scanLock = join(work, 'pnpm-lock.yaml')
+    await writeFile(scanLock, projectLockDocument(currentLockText))
     if ((await readdir(cacheDir)).length !== 0) {
       throw new GateError('indeterminate', 'fresh fallback cache was not empty')
     }
@@ -859,7 +868,7 @@ export async function runGate({
     const online = await runPair({
       mode: 'online',
       root: canonicalRoot,
-      currentLock,
+      currentLock: scanLock,
       currentPackages,
       canaryLock,
       canaryPackages,
@@ -886,7 +895,7 @@ export async function runGate({
     const fallback = await runPair({
       mode: 'fresh-database',
       root: canonicalRoot,
-      currentLock,
+      currentLock: scanLock,
       currentPackages,
       canaryLock,
       canaryPackages,
