@@ -41,6 +41,7 @@ jobs:
       # checked; cleaning old code is its own PR. Falls back to every file when there is no base.
       - name: pre-commit (all hooks, changed files)
         env:
+          SKIP: eslint # this job installs no Node packages; the verify job runs the same script
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != 0000000000000000000000000000000000000000 ] \
